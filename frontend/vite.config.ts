@@ -18,7 +18,7 @@ export default defineConfig(({ mode }) => {
         registerType: 'autoUpdate',
         // Chỉ bật service worker ở bản build; dev dùng MSW nên tắt để tránh xung đột.
         devOptions: { enabled: false },
-        includeAssets: ['favicon.svg'],
+        includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
         manifest: {
           name: 'DatSan — Đặt sân thể thao',
           short_name: 'DatSan',
@@ -28,15 +28,25 @@ export default defineConfig(({ mode }) => {
           background_color: '#f6f7f5',
           display: 'standalone',
           start_url: '/',
-          icons: [{ src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+          icons: [
+            { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+            { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+            { src: '/pwa-maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          ],
         },
         workbox: {
+          // Bundle chính lớn hơn mức mặc định 2 MiB của Workbox khi gộp sourcemap/ảnh; nâng ngưỡng precache.
+          maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           navigateFallbackDenylist: [/^\/api\//, /^\/oauth2\//, /^\/login\/oauth2\//, /^\/ws/],
         },
       }),
     ],
     resolve: {
-      alias: { '@': path.resolve(import.meta.dirname, './src') },
+      alias: {
+        '@mocks': path.resolve(import.meta.dirname, './mocks'),
+        '@': path.resolve(import.meta.dirname, './src'),
+      },
     },
     server: {
       port: 5173,

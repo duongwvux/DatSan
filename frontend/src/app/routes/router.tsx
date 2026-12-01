@@ -1,7 +1,8 @@
 import type { ComponentType } from 'react'
-import { createBrowserRouter } from 'react-router'
+import { createBrowserRouter, Navigate } from 'react-router'
 import { MainLayout } from '@/app/layouts/main-layout'
 import { HomePage } from '@/pages/home'
+import { routes } from '@/shared/config'
 import { RequireAuth } from './require-auth'
 
 /**
@@ -12,15 +13,61 @@ function page<M>(load: () => Promise<M>, pick: (module: M) => ComponentType) {
   return async () => ({ Component: pick(await load()) })
 }
 
-const placeholders = () => import('@/pages/placeholders')
+const notFound = page(
+  () => import('@/pages/not-found'),
+  (m) => m.NotFoundPage,
+)
 
 export const router = createBrowserRouter([
   {
-    path: '/login',
+    path: routes.login,
     lazy: page(
       () => import('@/pages/login'),
       (m) => m.LoginPage,
     ),
+  },
+  {
+    lazy: page(
+      () => import('@/app/layouts/auth-layout'),
+      (m) => m.AuthLayout,
+    ),
+    children: [
+      {
+        path: routes.register,
+        lazy: page(
+          () => import('@/pages/register'),
+          (m) => m.RegisterPage,
+        ),
+      },
+      {
+        path: routes.verifyEmail,
+        lazy: page(
+          () => import('@/pages/verify-email'),
+          (m) => m.VerifyEmailPage,
+        ),
+      },
+      {
+        path: routes.forgotPassword,
+        lazy: page(
+          () => import('@/pages/password-recovery'),
+          (m) => m.ForgotPasswordPage,
+        ),
+      },
+      {
+        path: routes.resetPassword,
+        lazy: page(
+          () => import('@/pages/password-recovery'),
+          (m) => m.ResetPasswordPage,
+        ),
+      },
+      {
+        path: routes.oauthCallback,
+        lazy: page(
+          () => import('@/pages/oauth-callback'),
+          (m) => m.OAuthCallbackPage,
+        ),
+      },
+    ],
   },
   {
     element: <MainLayout />,
@@ -33,29 +80,80 @@ export const router = createBrowserRouter([
           (m) => m.VenuesPage,
         ),
       },
-      { path: 'venues/:venueId', lazy: page(placeholders, (m) => m.VenueDetailPage) },
-      { path: 'register', lazy: page(placeholders, (m) => m.RegisterPage) },
-      { path: 'matches', lazy: page(placeholders, (m) => m.MatchesPage) },
+      {
+        path: 'venues/:venueId',
+        lazy: page(
+          () => import('@/pages/venue-detail'),
+          (m) => m.VenueDetailPage,
+        ),
+      },
+      {
+        path: 'map',
+        lazy: page(
+          () => import('@/pages/venues-map'),
+          (m) => m.MapPage,
+        ),
+      },
+      {
+        path: 'featured',
+        lazy: page(
+          () => import('@/pages/featured'),
+          (m) => m.FeaturedPage,
+        ),
+      },
       {
         path: 'me',
         element: <RequireAuth />,
         children: [
-          { index: true, lazy: page(placeholders, (m) => m.ProfilePage) },
-          { path: 'bookings', lazy: page(placeholders, (m) => m.MyBookingsPage) },
-          { path: 'bookings/:bookingId/payment', lazy: page(placeholders, (m) => m.PaymentPage) },
+          {
+            index: true,
+            lazy: page(
+              () => import('@/pages/profile'),
+              (m) => m.ProfilePage,
+            ),
+          },
+          {
+            path: 'owner-application',
+            lazy: page(
+              () => import('@/pages/owner-application'),
+              (m) => m.OwnerApplicationPage,
+            ),
+          },
+          {
+            path: 'bookings',
+            lazy: page(
+              () => import('@/pages/my-bookings'),
+              (m) => m.MyBookingsPage,
+            ),
+          },
+          {
+            path: 'bookings/:bookingId',
+            lazy: page(
+              () => import('@/pages/booking-detail'),
+              (m) => m.BookingDetailPage,
+            ),
+          },
+          {
+            path: 'bookings/:bookingId/payment',
+            lazy: page(
+              () => import('@/pages/payment'),
+              (m) => m.PaymentPage,
+            ),
+          },
+          {
+            path: 'reports',
+            lazy: page(
+              () => import('@/pages/my-reports'),
+              (m) => m.MyReportsPage,
+            ),
+          },
         ],
       },
-      {
-        path: '*',
-        lazy: page(
-          () => import('@/pages/not-found'),
-          (m) => m.NotFoundPage,
-        ),
-      },
+      { path: '*', lazy: notFound },
     ],
   },
   {
-    path: '/owner',
+    path: routes.owner.root,
     element: <RequireAuth roles={['OWNER']} />,
     children: [
       {
@@ -64,15 +162,90 @@ export const router = createBrowserRouter([
           (m) => m.OwnerLayout,
         ),
         children: [
-          { index: true, lazy: page(placeholders, (m) => m.OwnerOverviewPage) },
-          { path: 'venues', lazy: page(placeholders, (m) => m.OwnerVenuesPage) },
-          { path: 'schedule', lazy: page(placeholders, (m) => m.OwnerSchedulePage) },
+          {
+            index: true,
+            lazy: page(
+              () => import('@/pages/owner/overview'),
+              (m) => m.OwnerOverviewPage,
+            ),
+          },
+          {
+            path: 'venue',
+            lazy: page(
+              () => import('@/pages/owner/venue'),
+              (m) => m.OwnerVenuePage,
+            ),
+          },
+          {
+            path: 'courts',
+            lazy: page(
+              () => import('@/pages/owner/courts'),
+              (m) => m.OwnerCourtsPage,
+            ),
+          },
+          {
+            path: 'pricing',
+            lazy: page(
+              () => import('@/pages/owner/pricing'),
+              (m) => m.OwnerPricingPage,
+            ),
+          },
+          {
+            path: 'bookings',
+            lazy: page(
+              () => import('@/pages/owner/bookings'),
+              (m) => m.OwnerBookingsPage,
+            ),
+          },
+          {
+            path: 'schedule',
+            lazy: page(
+              () => import('@/pages/owner/schedule'),
+              (m) => m.OwnerSchedulePage,
+            ),
+          },
+          {
+            path: 'refunds',
+            lazy: page(
+              () => import('@/pages/owner/refunds'),
+              (m) => m.OwnerRefundsPage,
+            ),
+          },
+          {
+            path: 'statistics',
+            lazy: page(
+              () => import('@/pages/owner/statistics'),
+              (m) => m.OwnerStatisticsPage,
+            ),
+          },
+          {
+            path: 'statements',
+            lazy: page(
+              () => import('@/pages/owner/statements'),
+              (m) => m.OwnerStatementsPage,
+            ),
+          },
+          {
+            path: 'blacklist',
+            lazy: page(
+              () => import('@/pages/owner/blacklist'),
+              (m) => m.OwnerBlacklistPage,
+            ),
+          },
+          {
+            path: 'offers',
+            lazy: page(
+              () => import('@/pages/owner/offers'),
+              (m) => m.OwnerOffersPage,
+            ),
+          },
+          { path: '*', lazy: notFound },
         ],
       },
     ],
   },
   {
-    path: '/admin',
+    path: routes.admin.root,
     element: <RequireAuth roles={['ADMIN']} />,
     children: [
       {
@@ -81,9 +254,43 @@ export const router = createBrowserRouter([
           (m) => m.AdminLayout,
         ),
         children: [
-          { index: true, lazy: page(placeholders, (m) => m.AdminOwnerApplicationsPage) },
-          { path: 'owner-applications', lazy: page(placeholders, (m) => m.AdminOwnerApplicationsPage) },
-          { path: 'users', lazy: page(placeholders, (m) => m.AdminUsersPage) },
+          { index: true, element: <Navigate to={routes.admin.ownerApplications} replace /> },
+          {
+            path: 'owner-applications',
+            lazy: page(
+              () => import('@/pages/admin/owner-applications'),
+              (m) => m.AdminOwnerApplicationsPage,
+            ),
+          },
+          {
+            path: 'users',
+            lazy: page(
+              () => import('@/pages/admin/users'),
+              (m) => m.AdminUsersPage,
+            ),
+          },
+          {
+            path: 'refunds',
+            lazy: page(
+              () => import('@/pages/admin/refunds'),
+              (m) => m.AdminRefundsPage,
+            ),
+          },
+          {
+            path: 'content',
+            lazy: page(
+              () => import('@/pages/admin/content'),
+              (m) => m.AdminContentPage,
+            ),
+          },
+          {
+            path: 'reports',
+            lazy: page(
+              () => import('@/pages/admin/reports'),
+              (m) => m.AdminReportsPage,
+            ),
+          },
+          { path: '*', lazy: notFound },
         ],
       },
     ],

@@ -5,6 +5,9 @@ import { env } from '@/shared/config'
 /**
  * Một kết nối STOMP dùng chung cho cả app (TV2 sở hữu hạ tầng realtime phía backend).
  * Quy ước use-case-api.md mục 5.2: sau reconnect phải tải lại dữ liệu qua REST vì có thể đã lỡ sự kiện.
+ *
+ * Khi bật mock (MSW không giả lập được WebSocket), các topic đi qua một bus trong bộ nhớ:
+ * mock handler gọi `publishLocal()` để đẩy sự kiện như backend thật.
  */
 
 interface Entry {
@@ -48,8 +51,31 @@ function getClient() {
   return instance
 }
 
+/* ---------- Bus cục bộ cho chế độ mock ---------- */
+
+const localListeners = new Map<string, Set<(body: string) => void>>()
+
+/** Chỉ dùng trong mock: phát sự kiện tới các subscriber của `destination`. */
+export function publishLocal(destination: string, payload: unknown) {
+  const body = JSON.stringify(payload)
+  localListeners.get(destination)?.forEach((listener) => listener(body))
+}
+
+function subscribeLocal(destination: string, onMessage: (body: string) => void) {
+  const set = localListeners.get(destination) ?? new Set()
+  set.add(onMessage)
+  localListeners.set(destination, set)
+  return () => {
+    set.delete(onMessage)
+  }
+}
+
 /** Đăng ký topic; tự kết nối khi có subscriber đầu tiên, tự ngắt khi không còn ai. */
 export function subscribeTopic<T>(destination: string, onMessage: (payload: T) => void) {
+  if (env.enableMocks) {
+    return subscribeLocal(destination, (body) => onMessage(JSON.parse(body) as T))
+  }
+
   const stomp = getClient()
   const entry: Entry = {
     destination,

@@ -3,13 +3,14 @@ import { Star } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Tabs } from 'radix-ui'
-import { SPORT_TYPES, SPORTS, venueQueries, type SportType, type VenueSummary } from '@/entities/venue'
+import { sportQueries } from '@/entities/sport'
+import { venueQueries, type VenueSummary } from '@/entities/venue'
 import { routes } from '@/shared/config'
 import { cn, formatVndShort } from '@/shared/lib'
 import { Button, Reveal } from '@/shared/ui'
 
 /** Ảnh mặt sân cho từng môn (ảnh mở, nguồn ghi ở cuối trang chủ). */
-const SPORT_PHOTOS: Record<SportType, { src: string; alt: string; position?: string }> = {
+const SPORT_PHOTOS: Record<string, { src: string; alt: string; position?: string }> = {
   BADMINTON: {
     src: '/images/badminton-hall.jpg',
     alt: 'Sân cầu lông trong nhà, thảm xanh kẻ vạch trắng, cột lưới số 1, một người ngồi nghỉ trên hàng ghế xanh',
@@ -27,16 +28,32 @@ const SPORT_PHOTOS: Record<SportType, { src: string; alt: string; position?: str
     src: '/images/hanoi-football-pitch.jpg',
     alt: 'Sân bóng cỏ nhân tạo có lưới bao quanh, nhiều nhóm đang đá, phía sau là nhà cao tầng',
   },
+  TENNIS: {
+    src: '/images/pickleball-courts.jpg',
+    alt: 'Dãy sân ngoài trời, lòng sân xanh dương, viền xanh lá, lưới căng giữa sân',
+    position: '50% 70%',
+  },
 }
 
-/** F10 — sân nổi bật, chia theo môn. Mỗi môn là một tab; danh sách sân là các dải màu kèm ảnh sân. */
+/** Trang chủ — sân nổi bật (`featured=true`), chia theo môn lấy từ GET /sports. Mỗi môn là một tab; danh sách sân là các dải màu kèm ảnh sân. */
 export function FeaturedVenues() {
-  const [sport, setSport] = useState<SportType>('BADMINTON')
-  const { data, isPending, isError, refetch } = useQuery(
-    venueQueries.search({ featured: true, size: 20, sort: 'ratingAverage,desc' }),
-  )
-  const venuesOf = (type: SportType) => data?.items.filter((venue) => venue.sports.includes(type)) ?? []
-  const photo = SPORT_PHOTOS[sport]
+  const sportsQuery = useQuery(sportQueries.list())
+  const {
+    data,
+    isPending: venuesPending,
+    isError: venuesError,
+    refetch,
+  } = useQuery(venueQueries.search({ featured: true, size: 20, sort: 'ratingAverage,desc' }))
+  // Lối tắt theo môn lấy từ GET /sports; chỉ hiện môn có sân.
+  const sports = sportsQuery.data ?? []
+  const [picked, setPicked] = useState<string | null>(null)
+  const sportId = picked ?? sports[0]?.id ?? ''
+  const isPending = venuesPending || sportsQuery.isPending
+  const isError = venuesError || sportsQuery.isError
+  const venuesOf = (id: string) =>
+    data?.items.filter((venue) => venue.sports.some((sport) => sport.id === id)) ?? []
+  const current = sports.find((sport) => sport.id === sportId)
+  const photo = SPORT_PHOTOS[current?.code ?? 'BADMINTON'] ?? SPORT_PHOTOS.BADMINTON!
 
   return (
     <section aria-labelledby="featured-title" className="bg-court-blue py-24 text-white sm:py-32 lg:py-40">
@@ -64,8 +81,8 @@ export function FeaturedVenues() {
         </div>
 
         <Tabs.Root
-          value={sport}
-          onValueChange={(value) => setSport(value as SportType)}
+          value={sportId}
+          onValueChange={setPicked}
           className="mt-14 grid gap-6 lg:grid-cols-12 lg:gap-x-6"
         >
           <div className="lg:col-span-4">
@@ -73,15 +90,15 @@ export function FeaturedVenues() {
               aria-label="Chọn môn"
               className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-1"
             >
-              {SPORT_TYPES.map((type, index) => (
-                <Reveal key={type} delay={index * 60}>
+              {sports.map((sport, index) => (
+                <Reveal key={sport.id} delay={index * 60}>
                   <Tabs.Trigger
-                    value={type}
+                    value={sport.id}
                     className="press flex h-16 w-full flex-col items-start justify-center rounded-md bg-court-blue-tone px-3 text-left hover:bg-court-blue-deep focus-visible:ring-2 focus-visible:ring-ball focus-visible:outline-none data-[state=active]:bg-chalk data-[state=active]:text-ink-field sm:px-4"
                   >
-                    <span className="text-base leading-tight font-medium">{SPORTS[type].label}</span>
+                    <span className="text-base leading-tight font-medium">{sport.name}</span>
                     <span className="text-sm opacity-75">
-                      {isPending ? '…' : `${venuesOf(type).length} sân`}
+                      {isPending ? '…' : `${venuesOf(sport.id).length} sân`}
                     </span>
                   </Tabs.Trigger>
                 </Reveal>
@@ -107,8 +124,12 @@ export function FeaturedVenues() {
             </Reveal>
           </div>
 
-          {SPORT_TYPES.map((type) => (
-            <Tabs.Content key={type} value={type} className="focus-visible:outline-none lg:col-span-8">
+          {(sports.length ? sports : [{ id: '', code: '', name: '' }]).map((sport) => (
+            <Tabs.Content
+              key={sport.id}
+              value={sport.id}
+              className="focus-visible:outline-none lg:col-span-8"
+            >
               {isError ? (
                 <div className="rounded-md bg-white/10 p-6">
                   <p className="text-lg font-medium">Chưa tải được danh sách sân.</p>
@@ -125,21 +146,19 @@ export function FeaturedVenues() {
                     <li key={index} className="h-[7.5rem] animate-pulse rounded-md bg-white/10" />
                   ))}
                 </ul>
-              ) : venuesOf(type).length === 0 ? (
+              ) : venuesOf(sport.id).length === 0 ? (
                 <div className="rounded-md bg-white/10 p-6">
-                  <p className="text-lg font-medium">
-                    Chưa có sân {SPORTS[type].label.toLowerCase()} nổi bật.
-                  </p>
+                  <p className="text-lg font-medium">Chưa có sân {sport.name.toLowerCase()} nổi bật.</p>
                   <Link
-                    to={`${routes.venues}?sport=${type}`}
+                    to={`${routes.venues}?sportId=${sport.id}`}
                     className="mt-2 inline-block underline underline-offset-4"
                   >
-                    Tìm tất cả sân {SPORTS[type].label.toLowerCase()}
+                    Tìm tất cả sân {sport.name.toLowerCase()}
                   </Link>
                 </div>
               ) : (
                 <ul className="space-y-1">
-                  {venuesOf(type).map((venue, index) => (
+                  {venuesOf(sport.id).map((venue, index) => (
                     <Reveal as="li" key={venue.id} delay={index * 70}>
                       <VenueBand venue={venue} tone={index % 2 === 0 ? 'a' : 'b'} />
                     </Reveal>

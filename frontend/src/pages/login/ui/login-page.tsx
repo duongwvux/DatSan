@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { LoginForm } from '@/features/auth/login'
 import { routes } from '@/shared/config'
 import { Logo } from '@/shared/ui'
@@ -6,6 +6,7 @@ import { Logo } from '@/shared/ui'
 export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
+  const [params] = useSearchParams()
   const from = (location.state as { from?: string } | null)?.from ?? routes.home
 
   return (
@@ -17,7 +18,11 @@ export function LoginPage() {
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-12">
           <h1 className="text-4xl font-semibold tracking-[-0.03em]">Đăng nhập</h1>
           <div className="mt-8">
-            <LoginForm onSuccess={() => navigate(from, { replace: true })} />
+            <LoginForm
+              onSuccess={() => navigate(from, { replace: true })}
+              googleError={params.has('oauthError')}
+              returnTo={from}
+            />
           </div>
           <p className="mt-6 text-center text-sm text-muted-foreground">
             Chưa có tài khoản?{' '}

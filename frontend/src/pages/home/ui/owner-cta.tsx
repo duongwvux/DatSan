@@ -14,7 +14,7 @@ export function OwnerCta({ footnote }: { footnote?: ReactNode }) {
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
-    navigate(routes.owner.root)
+    navigate(routes.ownerApplication)
   }
 
   return (

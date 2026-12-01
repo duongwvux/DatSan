@@ -4,8 +4,9 @@ import { routes } from '@/shared/config'
 import { cn, dayjs, formatVnd } from '@/shared/lib'
 
 /*
- * Mảnh giao diện lưới giờ cho hero trang chủ. Dữ liệu là mẫu, sinh cố định theo ngày để trang luôn có
- * ô trống / đã đặt / đang giữ hợp lý. Lịch thật (F20, F21) do TV2 làm ở features/select-time-slots.
+ * Mảnh giao diện lưới giờ cho hero trang chủ — CHỈ LÀ VÍ DỤ MINH HỌA, không phải lịch thật.
+ * Q09: lịch trống thật chỉ dành cho người đã đăng nhập (features/select-time-slots ở trang chi tiết sân).
+ * Dữ liệu sinh cố định theo ngày để ô trống / đã đặt / đang giữ trông hợp lý; có nhãn "Ví dụ" trên giao diện.
  */
 
 const VENUE = {
@@ -114,6 +115,9 @@ export function SlotPreview() {
     <div data-ui className="w-[min(40rem,calc(100vw-2rem))] rounded-md bg-card text-card-foreground">
       <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4">
         <div>
+          <p className="mb-1 inline-block rounded-full bg-muted px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground">
+            Ví dụ minh họa
+          </p>
           <p className="text-[0.9375rem] font-semibold">{VENUE.name}</p>
           <p className="text-[0.8125rem] text-muted-foreground">{VENUE.place} · 80k/giờ, sau 18:00 là 110k</p>
         </div>
@@ -143,7 +147,7 @@ export function SlotPreview() {
       <div className="mt-4 overflow-x-auto px-5">
         <div
           role="group"
-          aria-label={`Giờ trống ${dayLabel(days[dayIndex]!, dayIndex).toLowerCase()}`}
+          aria-label={`Ví dụ lưới giờ ${dayLabel(days[dayIndex]!, dayIndex).toLowerCase()}`}
           className="grid min-w-[30rem] grid-cols-[3.5rem_repeat(10,minmax(0,1fr))] gap-1 text-[0.8125rem]"
         >
           <span />
@@ -211,7 +215,7 @@ export function SlotPreview() {
           onClick={() => navigate(routes.venueDetail(VENUE.id))}
           className="press rounded-md bg-primary px-5 py-2.5 text-[0.9375rem] font-medium text-primary-foreground hover:bg-court-green hover:text-white disabled:opacity-40"
         >
-          Đặt sân
+          Xem sân thật
         </button>
       </div>
     </div>

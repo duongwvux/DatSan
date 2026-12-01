@@ -1,9 +1,11 @@
+import { ArrowLeft } from 'lucide-react'
 import type { ComponentType, ReactNode } from 'react'
 import { Link, NavLink } from 'react-router'
+import { NotificationBell } from '@/features/notification-bell'
 import { ThemeToggle } from '@/features/toggle-theme'
 import { routes } from '@/shared/config'
 import { cn } from '@/shared/lib'
-import { Logo } from '@/shared/ui'
+import { Button, Logo } from '@/shared/ui'
 
 export interface DashboardNavItem {
   to: string
@@ -49,6 +51,15 @@ export function DashboardShell({ title, nav, children }: DashboardShellProps) {
             </NavLink>
           ))}
         </nav>
+        <div className="mt-auto border-t p-3">
+          <Link
+            to={routes.home}
+            className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium hover:bg-sidebar-accent"
+          >
+            <ArrowLeft className="size-4" />
+            Về trang đặt sân
+          </Link>
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -73,11 +84,18 @@ export function DashboardShell({ title, nav, children }: DashboardShellProps) {
               </NavLink>
             ))}
           </nav>
-          <div className="ml-auto">
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            <Button variant="outline" size="sm" asChild className="hidden sm:inline-flex">
+              <Link to={routes.home}>
+                <ArrowLeft />
+                Về trang đặt sân
+              </Link>
+            </Button>
+            <NotificationBell />
             <ThemeToggle />
           </div>
         </header>
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
     </div>
   )

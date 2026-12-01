@@ -2,13 +2,24 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { useForm } from 'react-hook-form'
+import { Link } from 'react-router'
 import { sessionApi, useSessionStore } from '@/entities/session'
-import { ApiError } from '@/shared/api'
-import { Button, Input, Label } from '@/shared/ui'
+import { OAUTH_RETURN_KEY, routes } from '@/shared/config'
+import { Button, FormAlert, Input, Label } from '@/shared/ui'
+import { loginErrorMessage } from '../model/login-error'
 import { loginSchema, type LoginValues } from '../model/login-schema'
 
-/** F02 — TV5 hoàn thiện (Google OAuth2, khóa tạm 5 lần sai). */
-export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
+/** UC-03 — đăng nhập bằng email/mật khẩu hoặc Google (Q18). */
+export function LoginForm({
+  onSuccess,
+  googleError,
+  returnTo,
+}: {
+  onSuccess?: () => void
+  googleError?: boolean
+  /** Trang quay lại sau khi đăng nhập Google. */
+  returnTo?: string
+}) {
   const signIn = useSessionStore((state) => state.signIn)
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -21,21 +32,16 @@ export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
       signIn(accessToken, await sessionApi.getMe())
     },
     onSuccess,
-    onError: (error) => {
-      const message =
-        error instanceof ApiError && error.is('LOGIN_TEMPORARILY_LOCKED')
-          ? 'Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.'
-          : error instanceof ApiError && error.is('INVALID_CREDENTIALS')
-            ? 'Email hoặc mật khẩu không đúng.'
-            : error.message
-      form.setError('root', { message })
-    },
+    onError: (error) => form.setError('root', { message: loginErrorMessage(error) }),
   })
 
   const { errors } = form.formState
 
   return (
     <form onSubmit={form.handleSubmit((values) => login.mutate(values))} className="space-y-4" noValidate>
+      {googleError && !errors.root && (
+        <FormAlert>Đăng nhập Google không thành công. Vui lòng thử lại hoặc dùng email.</FormAlert>
+      )}
       <div className="space-y-2">
         <Label htmlFor="email">Email</Label>
         <Input
@@ -48,7 +54,15 @@ export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
         {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
       </div>
       <div className="space-y-2">
-        <Label htmlFor="password">Mật khẩu</Label>
+        <div className="flex items-center justify-between">
+          <Label htmlFor="password">Mật khẩu</Label>
+          <Link
+            to={routes.forgotPassword}
+            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+          >
+            Quên mật khẩu?
+          </Link>
+        </div>
         <Input
           id="password"
           type="password"
@@ -58,17 +72,18 @@ export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
         />
         {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
       </div>
-      {errors.root && (
-        <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {errors.root.message}
-        </p>
-      )}
+      {errors.root && <FormAlert>{errors.root.message}</FormAlert>}
       <Button type="submit" className="w-full" size="lg" disabled={login.isPending}>
         {login.isPending && <Loader2 className="animate-spin" />}
         Đăng nhập
       </Button>
       <Button variant="outline" className="w-full" size="lg" asChild>
-        <a href="/oauth2/authorization/google">Tiếp tục với Google</a>
+        <a
+          href="/oauth2/authorization/google"
+          onClick={() => returnTo && sessionStorage.setItem(OAUTH_RETURN_KEY, returnTo)}
+        >
+          Tiếp tục với Google
+        </a>
       </Button>
     </form>
   )

@@ -33,6 +33,17 @@ export class ApiError extends Error {
   }
 }
 
+/** Thông điệp để hiện cho người dùng (toast, ô báo lỗi). */
+export function errorMessage(error: unknown, fallback = 'Đã có lỗi xảy ra. Vui lòng thử lại.') {
+  if (error instanceof ApiError) return error.message || fallback
+  return fallback
+}
+
+/** Có phải lỗi nghiệp vụ mang một trong các mã đã cho không. */
+export function isApiError(error: unknown, ...codes: string[]): error is ApiError {
+  return error instanceof ApiError && (codes.length === 0 || codes.includes(error.code))
+}
+
 function isApiErrorBody(value: unknown): value is ApiErrorResponse {
   return typeof value === 'object' && value !== null && 'code' in value && 'message' in value
 }

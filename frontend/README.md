@@ -11,7 +11,21 @@ npm run dev          # http://localhost:5173
 ```
 
 Mặc định `.env.development` bật **mock API (MSW)** nên chạy được khi backend chưa có endpoint.
-Tài khoản demo: `demo@datsan.vn` / `password` (có đủ vai trò PLAYER, OWNER, ADMIN).
+Tài khoản demo (mật khẩu đều là `password`):
+
+| Email                   | Dùng để demo                                               |
+| ----------------------- | ---------------------------------------------------------- |
+| `demo@datsan.vn`        | Đủ vai trò MEMBER, OWNER, ADMIN; là chủ "Sân cầu lông Thành Công" |
+| `binh@datsan.vn`        | Thành viên thường, có hồ sơ chủ sân đang chờ duyệt         |
+| `chuaxacthuc@datsan.vn` | Chưa xác thực email (bị chặn đặt sân)                      |
+| `bikhoa@datsan.vn`      | Bị quản trị viên khóa (đăng nhập báo tài khoản bị khóa)    |
+
+Nhập sai mật khẩu 5 lần liên tiếp sẽ bị khóa đăng nhập 15 phút. Link xác thực email / đặt lại mật khẩu
+được in ra Console trình duyệt (`[mock email] …`).
+
+**Công cụ demo** (nút tròn góc phải dưới, chỉ có khi bật mock): bật/tắt giả lập chuyển khoản sau 20 giây,
+cho đơn đang giữ hết 5 phút / hết hạn hẳn, tua đơn đã xác nhận tới sau giờ chơi (để chốt kết quả),
+cho khoản hoàn quá hạn (để admin xử lý), đặt lại dữ liệu demo. Dữ liệu mock lưu trong `sessionStorage`.
 
 Để gọi backend thật, tạo `.env.development.local`:
 
@@ -71,23 +85,15 @@ src/
 
 `npm run lint:fsd` (Steiger) bắt các lỗi trên tự động.
 
-### Slice hiện có và nơi mỗi người làm
+### Slice hiện có
 
-| Tầng     | Slice                                                            | Người phụ trách tiếp                              |
-| -------- | ---------------------------------------------------------------- | ------------------------------------------------- |
-| entities | `session`                                                        | TV5                                               |
-| entities | `venue`                                                          | TV1 (tìm kiếm), TV4 (quản lý)                     |
-| entities | `booking`                                                        | TV2                                               |
-| entities | _thêm:_ `payment`, `notification`                                | TV3                                               |
-| entities | _thêm:_ `review`                                                 | TV1                                               |
-| entities | _thêm:_ `court`, `price-rule`                                    | TV4                                               |
-| features | `auth/login`, `auth/logout`                                      | TV5 (thêm `auth/register`, `auth/reset-password`) |
-| features | `search-venues`, `toggle-theme`                                  | TV1                                               |
-| features | _thêm:_ `select-time-slots`, `create-booking`, `cancel-booking`  | TV2                                               |
-| features | _thêm:_ `pay-by-qr`                                              | TV3                                               |
-| widgets  | `app-header`, `app-footer`, `featured-venues`, `dashboard-shell` | TV1                                               |
-| pages    | `home`, `venues`, `login`, `not-found`                           | TV1 / TV5                                         |
-| pages    | `placeholders` — trang tạm, xóa dần khi làm trang thật           | Mọi người                                         |
+| Tầng     | Slice                                                                                                                                                                                                                                                                |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| entities | `session`, `sport`, `venue`, `court` (lịch trống, giờ mở cửa, bảng giá, khóa lịch, quy tắc chọn giờ), `booking`, `payment`, `refund` (`@x/booking`), `review`, `notification`, `owner-application`, `user`, `revenue`, `blacklist`, `offer`, `report` |
+| features | `auth/login`, `auth/logout`, `auth/register`, `auth/verify-email`, `auth/reset-password`, `profile/edit-profile`, `profile/change-password`, `owner-application/submit`, `search-venues`, `select-time-slots`, `create-booking`, `pay-booking`, `cancel-booking`, `confirm-refund-received`, `write-review`, `notification-bell`, `owner-booking-actions`, `guest-booking`, `complete-refund`, `toggle-theme` |
+| widgets  | `app-header`, `app-footer`, `featured-venues`, `dashboard-shell`, `venue-map` (lazy), `owner-venue-guard`, `owner-booking-row`                                                                                                                                       |
+| pages    | `home`, `login`, `register`, `verify-email`, `password-recovery`, `oauth-callback`, `venues`, `venues-map`, `venue-detail`, `featured`, `profile`, `owner-application`, `my-bookings`, `booking-detail`, `payment`, `my-reports`, `not-found`; nhóm `owner/*` (11 trang), `admin/*` (5 trang) |
+| shared   | `api` (http, lỗi, upload), `config`, `lib` (format, đếm ngược, idempotency), `realtime` (STOMP + bus mock), `ui`, `map` (Leaflet, chỉ import lazy)                                                                                                                   |
 
 Ví dụ thêm một feature:
 
@@ -121,5 +127,6 @@ src/features/cancel-booking/
   - Không emoji, gradient, đổ bóng cho thứ nằm yên; chữ trên giao diện viết cho khách, không giải thích cơ chế hệ thống.
     Chi tiết và lý do: `docs/tv1/2026-10-31-thiet-ke-lai-trang-chu.md`.
   Thêm component shadcn: `npx shadcn@latest add <tên>` (tự vào `src/shared/ui`), rồi export ở `shared/ui/index.ts`.
-- **Mock API**: thêm handler cho module của mình trong `src/app/mocks/`, bám đúng DTO trong OpenAPI.
-  Khi backend có endpoint thật, tắt mock bằng `.env.development.local`.
+- **Mock API**: mỗi module một file `mocks/handlers/<module>.ts`, gộp tại `handlers.ts`; dữ liệu chung ở
+  `db.ts`, tác vụ tự động A1–A5 và giả lập webhook ở `logic.ts`. Realtime khi mock đi qua bus trong bộ nhớ
+  (`publishLocal`). Khi backend có endpoint thật, tắt mock bằng `.env.development.local`.

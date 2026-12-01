@@ -57,6 +57,8 @@
   --slot-held: #f3e3a6;
   --slot-booked: #d7dad3;
   --slot-past: #eeefeb;
+  --slot-blocked: #e9d3cc;
+  --slot-closed: #e4e6e0;
 
   --chart-1: #1d7a4f;
   --chart-2: #27509c;
@@ -118,6 +120,12 @@
   --slot-held: #5a4a12;
   --slot-booked: #3a3f3b;
   --slot-past: #1d201e;
+  --slot-blocked: #4a2a23;
+  --slot-closed: #141615;
+
+  /* Biểu đồ ở nền tối: cùng hue, bước sáng hơn (đã chạy validator dataviz với nền #171a18). */
+  --chart-1: #3fa572;
+  --chart-2: #5b8ad8;
 
   --sidebar: #131614;
   --sidebar-foreground: #eceee9;
@@ -180,6 +188,8 @@
   --color-slot-held: var(--slot-held);
   --color-slot-booked: var(--slot-booked);
   --color-slot-past: var(--slot-past);
+  --color-slot-blocked: var(--slot-blocked);
+  --color-slot-closed: var(--slot-closed);
 
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);

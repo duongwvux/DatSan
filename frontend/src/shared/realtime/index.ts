@@ -1,1 +1,2 @@
-export { subscribeTopic, onRealtimeReconnect } from './stomp-client'
+export { subscribeTopic, onRealtimeReconnect, publishLocal } from './stomp-client'
+export { useTopic } from './use-topic'

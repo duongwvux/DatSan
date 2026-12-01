@@ -3,7 +3,6 @@ import { Link } from 'react-router'
 import { routes } from '@/shared/config'
 import { cn, formatVndShort } from '@/shared/lib'
 import { Badge, Card, Skeleton } from '@/shared/ui'
-import { SPORTS } from '../model/sports'
 import type { VenueSummary } from '../model/types'
 
 export function VenueCard({ venue, className }: { venue: VenueSummary; className?: string }) {
@@ -29,8 +28,8 @@ export function VenueCard({ venue, className }: { venue: VenueSummary; className
           )}
           <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
             {venue.sports.map((sport) => (
-              <Badge key={sport} variant="secondary" className="bg-background">
-                {SPORTS[sport].label}
+              <Badge key={sport.id} variant="secondary" className="bg-background">
+                {sport.name}
               </Badge>
             ))}
           </div>

@@ -22,7 +22,8 @@ const COLUMNS = [
     title: 'Người chơi',
     links: [
       { to: routes.venues, label: 'Tìm sân' },
-      { to: routes.matches, label: 'Ghép kèo' },
+      { to: routes.map, label: 'Bản đồ sân' },
+      { to: routes.featured, label: 'Ưu đãi nổi bật' },
       { to: routes.bookings, label: 'Lịch đặt của tôi' },
     ],
   },
@@ -30,7 +31,7 @@ const COLUMNS = [
     title: 'Chủ sân',
     links: [
       { to: routes.owner.root, label: 'Quản lý sân' },
-      { to: routes.register, label: 'Đăng ký làm chủ sân' },
+      { to: routes.ownerApplication, label: 'Đăng ký làm chủ sân' },
     ],
   },
   {

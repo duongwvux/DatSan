@@ -4,10 +4,10 @@ import { Reveal } from '@/shared/ui'
 
 /*
  * "Đặt là có sân": bốn bước của một lượt đặt, xếp thành dải bảng màu từ đậm (cỏ đêm) đến nhạt.
- * Mỗi bước có một mảnh giao diện mẫu; mã đơn, số tiền và mã check-in là dữ liệu mẫu.
+ * Mỗi bước có một mảnh giao diện mẫu; mã đơn và số tiền là dữ liệu mẫu.
  */
 
-const SAMPLE = { court: 'Sân 3', time: '20:00–21:30', total: 165_000, code: 'DS7K9M2Q', checkIn: '482 913' }
+const SAMPLE = { court: 'Sân 3', time: '20:00–21:30', total: 165_000, code: 'DS7K9M2Q' }
 
 type Step = { name: string; text: string; fill: string; ui: ReactNode }
 
@@ -26,15 +26,15 @@ const STEPS: Step[] = [
   },
   {
     name: 'Chuyển khoản',
-    text: 'Quét mã QR bằng app ngân hàng, số tiền và nội dung có sẵn. Tiền vào là bạn nhận xác nhận ngay.',
+    text: 'Quét mã QR bằng app ngân hàng, số tiền và nội dung có sẵn. Tiền vào là hệ thống ghi nhận ngay.',
     fill: 'bg-court-green text-white',
     ui: <PayUi />,
   },
   {
     name: 'Ra sân',
-    text: 'Tới nơi, đọc mã check-in cho chủ sân là vào chơi. Bận đột xuất thì hủy trước 24 tiếng để được hoàn tiền.',
+    text: 'Chủ sân xác nhận đơn, tới giờ là ra sân chơi. Bận đột xuất thì hủy trước 12 tiếng để được hoàn tiền.',
     fill: 'bg-court-mint text-ink-field',
-    ui: <CheckInUi />,
+    ui: <ConfirmedUi />,
   },
 ]
 
@@ -63,7 +63,7 @@ export function BookingSteps() {
             delay={160}
             className="max-w-[46ch] self-end text-[length:var(--step-body)] leading-normal lg:col-span-5 lg:col-start-7"
           >
-            Không phải nhắn tin chờ chủ sân trả lời. Chuyển khoản xong là sân đã là của bạn.
+            Không phải gọi điện hỏi giờ trống. Chọn giờ, chuyển khoản, chủ sân xác nhận là xong.
           </Reveal>
         </div>
 
@@ -273,14 +273,14 @@ function PayUi() {
   )
 }
 
-function CheckInUi() {
+function ConfirmedUi() {
   return (
     <UiCard>
-      <p className="text-[0.8125rem] text-muted-foreground">Mã check-in</p>
-      <p className="mt-1 text-4xl font-semibold tracking-[-0.02em] tabular">{SAMPLE.checkIn}</p>
+      <p className="text-[0.8125rem] text-muted-foreground">Mã đơn</p>
+      <p className="mt-1 text-4xl font-semibold tracking-[-0.02em] tabular">{SAMPLE.code}</p>
       <p className="mt-4 font-medium">Sân cầu lông Thành Công</p>
       <p className="text-sm text-muted-foreground">
-        {SAMPLE.court} · {SAMPLE.time} · đã thanh toán
+        {SAMPLE.court} · {SAMPLE.time} · chủ sân đã xác nhận
       </p>
     </UiCard>
   )

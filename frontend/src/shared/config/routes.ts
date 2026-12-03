@@ -7,10 +7,15 @@ export const routes = {
   venueDetail: (venueId: string) => `/venues/${venueId}`,
   login: '/login',
   register: '/register',
+  /** Link trong email xác thực: `/verify-email#token=...` (backend tạo). */
   verifyEmail: '/verify-email',
   forgotPassword: '/forgot-password',
+  /** Link trong email đặt lại mật khẩu: `/reset-password#token=...` (backend tạo). */
   resetPassword: '/reset-password',
-  oauthCallback: '/oauth2/callback',
+  /** Backend redirect về đây sau khi đăng nhập Google thành công (`datsan.auth.oauth2.success-path`). */
+  authCallback: '/auth/callback',
+  /** Bắt đầu đăng nhập Google. Là route của backend (qua proxy), phải điều hướng cả trang. */
+  googleLogin: '/oauth2/authorization/google',
   profile: '/me',
   ownerApplication: '/me/owner-application',
   bookings: '/me/bookings',

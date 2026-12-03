@@ -173,7 +173,7 @@ Frontend rẽ nhánh theo `code`, không theo `message` (use-case-api.md mục 8
 - **Gọi API:** tiếp tục dùng `http` từ `@/shared/api`. Bearer token, refresh khi 401 và xử lý phiên hết hạn đã có sẵn. Không tự gọi `/auth/refresh` hay `/auth/logout`.
 - **Sau khi quyền người dùng đổi** (ví dụ TV4 duyệt chủ sân): gọi `sessionApi.getMe()` rồi `useSessionStore.getState().setUser(user)` để header và route guard cập nhật.
 - **Đăng xuất từ chỗ khác:** dùng `useLogout()` từ `@/features/auth/logout`.
-- **Mock của bạn:** để handler riêng trong `src/app/mocks/` rồi gộp ở `handlers.ts`, giống `auth-handlers.ts`.
+- **Mock của bạn:** để handler riêng trong `frontend/mocks/handlers/` rồi gộp ở `frontend/mocks/handlers.ts` (cập nhật 03/12 sau khi gộp với frontend v3).
 - **TV1:** `pages/login` không còn tự vẽ khung chia đôi, phần đó đã chuyển sang `app/layouts/auth-layout.tsx`. Header không đổi.
 
 ## Chỗ lệch với tài liệu chung

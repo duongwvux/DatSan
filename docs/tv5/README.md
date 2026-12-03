@@ -8,3 +8,4 @@ Thiết kế xác thực chung của cả hệ thống nằm ở [thiet-ke-xac-t
 | --- | --- | --- |
 | 21/11/2026 | [Tích hợp xác thực vào frontend](2026-11-21-tich-hop-xac-thuc-frontend.md) | `tv5` |
 | 01/12/2026 | [Chạy auth với backend và PostgreSQL thật](2026-12-01-chay-auth-voi-backend-that.md) | `tv5` |
+| 03/12/2026 | [Gộp frontend auth vào cấu trúc frontend v3](2026-12-03-gop-auth-voi-frontend-v3.md) | `tv5-feature/auth` |

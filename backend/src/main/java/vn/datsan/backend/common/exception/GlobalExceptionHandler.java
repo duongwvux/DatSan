@@ -1,24 +1,32 @@
 package vn.datsan.backend.common.exception;
 
-import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
 
 @RestControllerAdvice
+@RequiredArgsConstructor
 public class GlobalExceptionHandler {
-    private static final Logger log = 
+    private static final Logger log =
             LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    private final ErrorResponseFactory factory;
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(
@@ -29,18 +37,18 @@ public class GlobalExceptionHandler {
                 .getFieldErrors()
                 .stream()
                 .map(error -> new FieldErrorResponse(
-                    error.getField(), 
-                    mapValidationCode(error.getCode()), 
+                    error.getField(),
+                    mapValidationCode(error.getCode()),
                     error.getDefaultMessage() != null ? error.getDefaultMessage() : "Giá trị không hợp lệ"
                 )).toList();
-        
-            return buildResponse(
-                HttpStatus.BAD_REQUEST,
-                "Validation_Failed",
-                "Dữ liệu gửi lên không hợp lệ",
-                request,
-                errors
-            );
+
+        return buildResponse(
+            HttpStatus.BAD_REQUEST,
+            "VALIDATION_FAILED",
+            "Dữ liệu gửi lên không hợp lệ",
+            request,
+            errors
+        );
     }
 
     @ExceptionHandler(BusinessValidationException.class)
@@ -57,6 +65,45 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleUnreadableBody(
+            HttpMessageNotReadableException ex,
+            HttpServletRequest request
+    ) {
+        return buildResponse(
+                HttpStatus.BAD_REQUEST,
+                "INVALID_JSON",
+                "Nội dung gửi lên không đúng định dạng JSON.",
+                request,
+                List.of()
+        );
+    }
+
+    @ExceptionHandler(ApiException.class)
+    public ResponseEntity<ErrorResponse> handleApiException(
+            ApiException ex,
+            HttpServletRequest request
+    ) {
+        ResponseEntity<ErrorResponse> response = buildResponse(
+                ex.getStatus(),
+                ex.getCode(),
+                ex.getMessage(),
+                request,
+                List.of()
+        );
+
+        if (ex.getRetryAfterSeconds() == null) {
+            return response;
+        }
+
+        return ResponseEntity.status(response.getStatusCode())
+                .header(
+                        HttpHeaders.RETRY_AFTER,
+                        String.valueOf(ex.getRetryAfterSeconds())
+                )
+                .body(response.getBody());
+    }
+
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleResourceNotFound(
             ResourceNotFoundException ex,
@@ -71,6 +118,77 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoResource(
+            NoResourceFoundException ex,
+            HttpServletRequest request
+    ) {
+        return buildResponse(
+                HttpStatus.NOT_FOUND,
+                "RESOURCE_NOT_FOUND",
+                "Không tìm thấy tài nguyên.",
+                request,
+                List.of()
+        );
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleMethodNotSupported(
+            HttpRequestMethodNotSupportedException ex,
+            HttpServletRequest request
+    ) {
+        return buildResponse(
+                HttpStatus.METHOD_NOT_ALLOWED,
+                "METHOD_NOT_ALLOWED",
+                "Phương thức không được hỗ trợ.",
+                request,
+                List.of()
+        );
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleMediaTypeNotSupported(
+            HttpMediaTypeNotSupportedException ex,
+            HttpServletRequest request
+    ) {
+        return buildResponse(
+                HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                "UNSUPPORTED_MEDIA_TYPE",
+                "Định dạng nội dung không được hỗ trợ.",
+                request,
+                List.of()
+        );
+    }
+
+    // Lỗi quyền ném từ @PreAuthorize đi qua MVC; không để catch-all biến thành 500.
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied(
+            AccessDeniedException ex,
+            HttpServletRequest request
+    ) {
+        return buildResponse(
+                HttpStatus.FORBIDDEN,
+                "ACCESS_DENIED",
+                "Bạn không có quyền thực hiện thao tác này.",
+                request,
+                List.of()
+        );
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErrorResponse> handleAuthentication(
+            AuthenticationException ex,
+            HttpServletRequest request
+    ) {
+        return buildResponse(
+                HttpStatus.UNAUTHORIZED,
+                "AUTHENTICATION_REQUIRED",
+                "Vui lòng đăng nhập.",
+                request,
+                List.of()
+        );
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpected(
             Exception ex,
@@ -78,7 +196,7 @@ public class GlobalExceptionHandler {
     ) {
         return buildResponse(
                 HttpStatus.INTERNAL_SERVER_ERROR,
-                "INTERNAL_SERVER_ERROR",
+                "INTERNAL_ERROR",
                 "Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.",
                 request,
                 List.of(),
@@ -104,37 +222,23 @@ public class GlobalExceptionHandler {
         List<FieldErrorResponse> errors,
         Exception cause
     ) {
-        String traceId = MDC.get("traceId");
-
-        // Dự phòng khi ứng dụng chưa cấu hình tracing.
-        if (traceId == null || traceId.isBlank()) {
-            traceId = UUID.randomUUID().toString().replace("-", "");
-        }
+        ErrorResponse body = factory.create(code, message, request, errors);
 
         if (cause != null) {
             log.error(
                     "Request failed: traceId={}, path={}",
-                    traceId,
-                    request.getRequestURI(),
+                    body.traceId(),
+                    body.path(),
                     cause
             );
         } else {
             log.warn(
                     "Request rejected: traceId={}, path={}, code={}",
-                    traceId,
-                    request.getRequestURI(),
+                    body.traceId(),
+                    body.path(),
                     code
             );
         }
-
-        ErrorResponse body = new ErrorResponse(
-                code,
-                message,
-                Instant.now(),
-                request.getRequestURI(),
-                traceId,
-                errors
-        );
 
         return ResponseEntity.status(status).body(body);
     }

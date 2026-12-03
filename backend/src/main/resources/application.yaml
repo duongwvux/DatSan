@@ -1,3 +1,39 @@
 spring:
   application:
     name: backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/datsan}
+    username: ${DB_USERNAME:datsan}
+    password: ${DB_PASSWORD:datsan}
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Schema do Flyway quản lý; Hibernate chỉ kiểm tra khớp entity.
+      ddl-auto: validate
+
+server:
+  # Chạy sau reverse proxy cùng origin: tin header X-Forwarded-* từ proxy.
+  forward-headers-strategy: framework
+
+datsan:
+  auth:
+    # Origin công khai của ứng dụng (frontend và backend cùng origin qua proxy).
+    public-base-url: ${APP_PUBLIC_BASE_URL:http://localhost:5173}
+    allowed-origins: ${APP_ALLOWED_ORIGINS:${datsan.auth.public-base-url}}
+    access-token-ttl: 15m
+    session-ttl: 7d
+    email-verification-ttl: 24h
+    password-reset-ttl: 15m
+    resend-cooldown: 60s
+    login:
+      max-failures: 5
+      lock-duration: 15m
+    jwt:
+      issuer: datsan
+      audience: datsan-api
+      key-id: datsan-1
+      # Khóa riêng RSA PEM PKCS#8, ví dụ file:/run/secrets/jwt-private.pem.
+      # Để trống: sinh khóa tạm mỗi lần khởi động (chỉ dùng khi phát triển).
+      private-key-location: ${JWT_PRIVATE_KEY_LOCATION:}
+    cookie:
+      secure: ${AUTH_COOKIE_SECURE:true}

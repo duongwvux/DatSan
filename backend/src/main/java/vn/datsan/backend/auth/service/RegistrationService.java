@@ -1,54 +1,112 @@
 package vn.datsan.backend.auth.service;
 
 import java.time.Clock;
-import java.util.Locale;
-import java.util.UUID;
+import java.util.List;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.security.core.AuthenticationException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import jakarta.security.auth.message.AuthException;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
-import vn.datsan.backend.auth.dto.PasswordPolicy;
+import vn.datsan.backend.auth.config.AuthProperties;
 import vn.datsan.backend.auth.dto.RegisterRequest;
 import vn.datsan.backend.auth.entity.OneTimeToken;
 import vn.datsan.backend.auth.entity.PasswordCredential;
-import vn.datsan.backend.auth.security.OpaqueTokenService;
+import vn.datsan.backend.auth.event.AuthMailRequested;
+import vn.datsan.backend.auth.repository.PasswordCredentialRepository;
+import vn.datsan.backend.common.exception.BusinessValidationException;
+import vn.datsan.backend.common.exception.FieldErrorResponse;
+import vn.datsan.backend.user.entity.User;
+import vn.datsan.backend.user.service.PhoneNormalizer;
+import vn.datsan.backend.user.service.UserAccountService;
 
-@Service 
-@RequiredArgsConstructor 
+@Service
+@RequiredArgsConstructor
 public class RegistrationService {
+    private static final String INVALID_TOKEN_CODE = "EMAIL_VERIFICATION_TOKEN_INVALID";
+
     private final UserAccountService users;
-    private final PasswordCredential credentials;
-    private final OneTimeToken tokens;
-    private final VerificationEmailOutbox emailOutBox;
+    private final PasswordCredentialRepository credentials;
+    private final OneTimeTokenService oneTimeTokens;
     private final PasswordEncoder passwordEncoder;
-    private final OpaqueTokenService opaqueTokens;
+    private final ApplicationEventPublisher events;
+    private final AuthProperties properties;
     private final Clock clock;
 
-    @Transactional 
+    /**
+     * Tạo tài khoản PLAYER chưa xác thực email cùng credential và token xác thực.
+     * Không cấp phiên; email được gửi sau khi commit.
+     */
+    @Transactional
     public void register(RegisterRequest request) {
-        PasswordPolicy.validate(request.password());
+        PasswordPolicy.validate(request.password(), "password");
 
-        String email = request.email().trim().toLowerCase(Locale.ROOT);
+        String phone = PhoneNormalizer.normalize(request.phone())
+            .orElseThrow(() -> new BusinessValidationException(List.of(
+                new FieldErrorResponse(
+                    "phone",
+                    "INVALID_FORMAT",
+                    "Số điện thoại không hợp lệ."
+                )
+            )));
 
-        if (users.existsByNormalizedEmail(email)) {
-            throw new AuthException(
-                HttpStatus.CONFLICT,
-                "EMAIL_ALREADY_EXISTS",
-                "Email đã đực sử dụng."
-            );
-        }
-        
-        UUID userId = users.createLocalPlayer(
-            request.fullName().trim(),
-            email,
-            request.phone(),
+        User user = users.createLocalPlayer(
+            request.fullName(),
+            request.email(),
+            phone
         );
 
-        credentials.save(PasswordCredential.create)
+        credentials.save(new PasswordCredential(
+            user.getId(),
+            passwordEncoder.encode(request.password()),
+            clock.instant()
+        ));
+
+        sendVerification(user);
+    }
+
+    /** Gửi lại link. Luôn im lặng với email không tồn tại, đã xác thực hoặc còn cooldown. */
+    @Transactional
+    public void resendVerification(String email) {
+        users.findByEmail(email)
+            .filter(user -> user.isActive() && !user.isEmailVerified())
+            .filter(user -> !oneTimeTokens.issuedWithin(
+                user.getId(),
+                OneTimeToken.Purpose.EMAIL_VERIFICATION,
+                properties.resendCooldown()
+            ))
+            .ifPresent(this::sendVerification);
+    }
+
+    @Transactional
+    public void verifyEmail(String rawToken) {
+        OneTimeToken token = oneTimeTokens.consume(
+            rawToken,
+            OneTimeToken.Purpose.EMAIL_VERIFICATION,
+            INVALID_TOKEN_CODE
+        );
+
+        // Token chỉ có giá trị với đúng email mà nó được gửi tới.
+        User user = users.findById(token.getUserId())
+            .filter(found -> found.getNormalizedEmail().equals(token.getTargetEmail()))
+            .orElseThrow(() -> OneTimeTokenService.invalid(INVALID_TOKEN_CODE));
+
+        users.markEmailVerified(user.getId());
+    }
+
+    private void sendVerification(User user) {
+        String rawToken = oneTimeTokens.issue(
+            user.getId(),
+            OneTimeToken.Purpose.EMAIL_VERIFICATION,
+            user.getNormalizedEmail(),
+            properties.emailVerificationTtl()
+        );
+
+        events.publishEvent(new AuthMailRequested(
+            AuthMailRequested.Type.EMAIL_VERIFICATION,
+            user.getEmail(),
+            rawToken
+        ));
     }
 }

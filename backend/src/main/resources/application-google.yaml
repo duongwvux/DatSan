@@ -1,0 +1,12 @@
+# Bật đăng nhập Google: thêm profile "google" và đặt GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET.
+# Redirect URI đăng ký ở Google Console: {public-base-url}/login/oauth2/code/google
+spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
+            scope: openid, email, profile
+            redirect-uri: "${datsan.auth.public-base-url}/login/oauth2/code/{registrationId}"

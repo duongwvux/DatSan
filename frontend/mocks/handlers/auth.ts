@@ -11,6 +11,7 @@ import { api, currentUser, error, guarded, mockSession, validation } from '../ut
  * - chuaxacthuc@datsan.vn: chưa xác thực email
  * - bikhoa@datsan.vn: bị quản trị viên khóa
  * Nhập sai mật khẩu 5 lần liên tiếp → khóa đăng nhập 15 phút (429 LOGIN_TEMPORARILY_LOCKED).
+ * Link trong email in ra console dạng `/verify-email#token=...`, `/reset-password#token=...` như backend.
  */
 
 const tokenResponse = () =>
@@ -32,13 +33,13 @@ export function toCurrentUser(user: MockUser): CurrentUser {
   }
 }
 
-/** Mock: link trong email được in ra console để demo. */
+/** Mock: link trong email được in ra console để demo. Token nằm ở fragment (`#token=`) như backend. */
 function issueToken(userId: string, kind: 'VERIFY' | 'RESET') {
   const token = randomCode(24)
   db.tokens.push({ token, userId, kind, expiresAt: Date.now() + (kind === 'VERIFY' ? 24 * 60 : 30) * MINUTE })
   const path = kind === 'VERIFY' ? '/verify-email' : '/reset-password'
   console.info(
-    `[mock email] ${kind === 'VERIFY' ? 'Xác thực email' : 'Đặt lại mật khẩu'}: ${location.origin}${path}?token=${token}`,
+    `[mock email] ${kind === 'VERIFY' ? 'Xác thực email' : 'Đặt lại mật khẩu'}: ${location.origin}${path}#token=${token}`,
   )
   return token
 }
@@ -57,6 +58,11 @@ const normalizePhone = (phone: string) => {
 }
 
 export const authHandlers = [
+  // Cookie-auth (`/auth/refresh`, `/auth/logout`) lấy CSRF token ở đây nếu chưa có cookie XSRF-TOKEN.
+  http.get(api('/auth/csrf'), () =>
+    HttpResponse.json({ headerName: 'X-XSRF-TOKEN', token: 'mock-csrf-token' }),
+  ),
+
   http.post(
     api('/auth/login'),
     guarded(null, async ({ request }) => {
@@ -139,7 +145,7 @@ export const authHandlers = [
       }
       db.users.push(user)
       issueToken(user.id, 'VERIFY')
-      return new HttpResponse(null, { status: 201 })
+      return HttpResponse.json({ status: 'PENDING_EMAIL_VERIFICATION', email }, { status: 201 })
     }),
   ),
 
@@ -148,7 +154,8 @@ export const authHandlers = [
     guarded(null, async ({ request }) => {
       const { token } = (await request.json()) as { token: string }
       const user = consumeToken(token, 'VERIFY')
-      if (!user) return error(400, 'INVALID_TOKEN', 'Link xác thực không hợp lệ hoặc đã hết hạn.')
+      if (!user)
+        return error(400, 'EMAIL_VERIFICATION_TOKEN_INVALID', 'Link xác thực không hợp lệ hoặc đã hết hạn.')
       user.emailVerified = true
       return new HttpResponse(null, { status: 204 })
     }),
@@ -181,9 +188,17 @@ export const authHandlers = [
     guarded(null, async ({ request }) => {
       const { token, newPassword } = (await request.json()) as { token: string; newPassword: string }
       const user = consumeToken(token, 'RESET')
-      if (!user) return error(400, 'INVALID_TOKEN', 'Link đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.')
+      if (!user)
+        return error(
+          400,
+          'PASSWORD_RESET_TOKEN_INVALID',
+          'Link đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.',
+        )
       user.password = newPassword
+      user.failedLogins = 0
       user.loginLockedUntil = null
+      // Như backend: thu hồi mọi phiên của tài khoản, không cấp phiên mới.
+      if (mockSession.userId() === user.id) mockSession.set(null)
       return new HttpResponse(null, { status: 204 })
     }),
   ),
@@ -191,6 +206,11 @@ export const authHandlers = [
   http.get(
     api('/users/me'),
     guarded('MEMBER', ({ user }) => HttpResponse.json(toCurrentUser(user))),
+  ),
+
+  http.get(
+    api('/users/me/sign-in-methods'),
+    guarded('MEMBER', () => HttpResponse.json({ hasPassword: true, providers: [] })),
   ),
 
   http.patch(
@@ -227,6 +247,8 @@ export const authHandlers = [
       if (body.currentPassword !== user.password)
         return validation('currentPassword', 'INVALID_CREDENTIALS', 'Mật khẩu hiện tại không đúng.')
       user.password = body.newPassword
+      // Như backend: đổi mật khẩu thu hồi mọi phiên, kể cả phiên hiện tại.
+      mockSession.set(null)
       return new HttpResponse(null, { status: 204 })
     }),
   ),

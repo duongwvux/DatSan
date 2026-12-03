@@ -2,9 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "http://54.255.192.23:8080/api/:path*" },
-    { "source": "/oauth2/:path*", "destination": "http://54.255.192.23:8080/oauth2/:path*" },
-    { "source": "/login/oauth2/:path*", "destination": "http://54.255.192.23:8080/login/oauth2/:path*" },
+    { "source": "/api/:path*", "destination": "http://18.139.18.237:8080/api/:path*" },
+    { "source": "/oauth2/:path*", "destination": "http://18.139.18.237:8080/oauth2/:path*" },
+    { "source": "/login/oauth2/:path*", "destination": "http://18.139.18.237:8080/login/oauth2/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

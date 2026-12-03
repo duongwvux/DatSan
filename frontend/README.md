@@ -21,7 +21,8 @@ Tài khoản demo (mật khẩu đều là `password`):
 | `bikhoa@datsan.vn`      | Bị quản trị viên khóa (đăng nhập báo tài khoản bị khóa)    |
 
 Nhập sai mật khẩu 5 lần liên tiếp sẽ bị khóa đăng nhập 15 phút. Link xác thực email / đặt lại mật khẩu
-được in ra Console trình duyệt (`[mock email] …`).
+được in ra Console trình duyệt (`[mock email] …`, token nằm sau `#token=` như backend).
+Chi tiết các luồng xác thực và cách chạy với backend thật: xem `docs/tv5/`.
 
 **Công cụ demo** (nút tròn góc phải dưới, chỉ có khi bật mock): bật/tắt giả lập chuyển khoản sau 20 giây,
 cho đơn đang giữ hết 5 phút / hết hạn hẳn, tua đơn đã xác nhận tới sau giờ chơi (để chốt kết quả),
@@ -90,10 +91,10 @@ src/
 | Tầng     | Slice                                                                                                                                                                                                                                                                |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | entities | `session`, `sport`, `venue`, `court` (lịch trống, giờ mở cửa, bảng giá, khóa lịch, quy tắc chọn giờ), `booking`, `payment`, `refund` (`@x/booking`), `review`, `notification`, `owner-application`, `user`, `revenue`, `blacklist`, `offer`, `report` |
-| features | `auth/login`, `auth/logout`, `auth/register`, `auth/verify-email`, `auth/reset-password`, `profile/edit-profile`, `profile/change-password`, `owner-application/submit`, `search-venues`, `select-time-slots`, `create-booking`, `pay-booking`, `cancel-booking`, `confirm-refund-received`, `write-review`, `notification-bell`, `owner-booking-actions`, `guest-booking`, `complete-refund`, `toggle-theme` |
+| features | `auth/login`, `auth/logout`, `auth/register`, `auth/verify-email`, `auth/reset-password`, `auth/change-password`, `profile/edit-profile`, `owner-application/submit`, `search-venues`, `select-time-slots`, `create-booking`, `pay-booking`, `cancel-booking`, `confirm-refund-received`, `write-review`, `notification-bell`, `owner-booking-actions`, `guest-booking`, `complete-refund`, `toggle-theme` |
 | widgets  | `app-header`, `app-footer`, `featured-venues`, `dashboard-shell`, `venue-map` (lazy), `owner-venue-guard`, `owner-booking-row`                                                                                                                                       |
-| pages    | `home`, `login`, `register`, `verify-email`, `password-recovery`, `oauth-callback`, `venues`, `venues-map`, `venue-detail`, `featured`, `profile`, `owner-application`, `my-bookings`, `booking-detail`, `payment`, `my-reports`, `not-found`; nhóm `owner/*` (11 trang), `admin/*` (5 trang) |
-| shared   | `api` (http, lỗi, upload), `config`, `lib` (format, đếm ngược, idempotency), `realtime` (STOMP + bus mock), `ui`, `map` (Leaflet, chỉ import lazy)                                                                                                                   |
+| pages    | `home`, `login`, `register`, `verify-email`, `forgot-password`, `reset-password`, `auth-callback`, `venues`, `venues-map`, `venue-detail`, `featured`, `profile`, `owner-application`, `my-bookings`, `booking-detail`, `payment`, `my-reports`, `not-found`; nhóm `owner/*` (11 trang), `admin/*` (5 trang) |
+| shared   | `api` (http, lỗi, upload), `config`, `lib` (format, đếm ngược, idempotency, mật khẩu, điều hướng an toàn), `realtime` (STOMP + bus mock), `ui`, `map` (Leaflet, chỉ import lazy)                                                                                                                   |
 
 Ví dụ thêm một feature:
 
@@ -113,6 +114,10 @@ src/features/cancel-booking/
   **không** so sánh `message` — đúng hợp đồng ở `docs/use-case-api.md` mục 8.
 - **Xác thực**: access token chỉ giữ trong bộ nhớ; 401 tự gọi `/auth/refresh` một lần rồi thử lại request.
   Route guard ở frontend chỉ để trải nghiệm, backend vẫn phải kiểm tra quyền.
+  - Lấy người dùng hiện tại: `useCurrentUser()`, `useHasRole('OWNER')`, `useSessionStatus()` từ `@/entities/session`.
+  - Trang cần đăng nhập: bọc route bằng `RequireAuth` trong `app/routes/router.tsx` (có `roles` nếu cần).
+  - Không tự gọi `/auth/refresh` hay `/auth/logout`: dùng `sessionApi` và `useLogout` (đã lo CSRF, khóa giữa các tab).
+  - Chi tiết luồng và quyết định: `docs/tv5/`.
 - **Tiền và thời gian**: tiền là số nguyên VND, hiển thị bằng `formatVnd`. Thời gian từ API là UTC,
   hiển thị theo `Asia/Ho_Chi_Minh` bằng các hàm trong `@/shared/lib`.
 - **Realtime**: `subscribeTopic()` từ `@/shared/realtime`; sau khi reconnect phải refetch qua REST

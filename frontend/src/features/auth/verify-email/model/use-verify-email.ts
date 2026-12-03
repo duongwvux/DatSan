@@ -1,31 +1,29 @@
-import { useEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { sessionApi, useSessionStore } from '@/entities/session'
-import { errorMessage } from '@/shared/api'
+import { emailVerificationApi } from '../api/email-verification'
 
-type State = { status: 'idle' | 'pending' | 'success' } | { status: 'error'; message: string }
-
-/** Gọi POST /auth/email-verifications một lần khi mở link; cập nhật phiên nếu đang đăng nhập. */
+/**
+ * Xác thực email bằng token trong link. Dùng useQuery (không phải useMutation trong useEffect)
+ * để StrictMode hay render lại không gửi token hai lần: lần thứ hai sẽ bị báo token đã dùng.
+ */
 export function useVerifyEmail(token: string | null) {
-  const [state, setState] = useState<State>({ status: token ? 'pending' : 'idle' })
-  const started = useRef(false)
-
-  useEffect(() => {
-    if (!token || started.current) return
-    started.current = true
-    sessionApi
-      .verifyEmail(token)
-      .then(async () => {
-        setState({ status: 'success' })
-        const { user, setUser } = useSessionStore.getState()
-        if (user) setUser({ ...user, emailVerified: true })
-      })
-      .catch((error: unknown) =>
-        setState({
-          status: 'error',
-          message: errorMessage(error, 'Link xác thực không hợp lệ hoặc đã hết hạn.'),
-        }),
-      )
-  }, [token])
-
-  return state
+  return useQuery({
+    queryKey: ['auth', 'email-verification', token],
+    enabled: token !== null,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    queryFn: async () => {
+      await emailVerificationApi.verify(token!)
+      // Đang đăng nhập ở tab này: tải lại User để cập nhật emailVerified.
+      const { status, setUser } = useSessionStore.getState()
+      if (status === 'authenticated') {
+        await sessionApi
+          .getMe()
+          .then(setUser)
+          .catch(() => undefined)
+      }
+      return true
+    },
+  })
 }

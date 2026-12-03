@@ -1,4 +1,5 @@
-export { http, refreshAccessToken, type TokenResponse } from './http'
+export { http, onSessionExpired } from './http'
+export { cookieAuthPost, refreshAccessToken, type TokenResponse } from './cookie-auth'
 export { accessTokenStore } from './access-token'
 export { ApiError, toApiError, errorMessage, isApiError } from './api-error'
 export { queryClient } from './query-client'

@@ -2,12 +2,7 @@ import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { env } from '@/shared/config'
 import { accessTokenStore } from './access-token'
 import { toApiError } from './api-error'
-
-export interface TokenResponse {
-  accessToken: string
-  tokenType: 'Bearer'
-  expiresIn: number
-}
+import { refreshAccessToken } from './cookie-auth'
 
 /** Axios instance dùng chung cho mọi API nội bộ `/api/v1`. */
 export const http = axios.create({
@@ -23,29 +18,20 @@ http.interceptors.request.use((config) => {
   return config
 })
 
-/** Gộp nhiều request 401 đồng thời vào một lần refresh duy nhất. */
-let refreshPromise: Promise<string | null> | null = null
+/**
+ * Gọi khi đang dùng mà phiên hết hiệu lực (refresh bị từ chối). Tầng app đăng ký để xóa
+ * người dùng khỏi store; `shared` không biết gì về entity session.
+ */
+let sessionExpiredHandler: (() => void) | null = null
 
-export function refreshAccessToken(): Promise<string | null> {
-  refreshPromise ??= axios
-    .post<TokenResponse>(`${env.apiBaseUrl}/auth/refresh`, null, { withCredentials: true })
-    .then(({ data }) => {
-      accessTokenStore.set(data.accessToken)
-      return data.accessToken
-    })
-    .catch(() => {
-      accessTokenStore.set(null)
-      return null
-    })
-    .finally(() => {
-      refreshPromise = null
-    })
-  return refreshPromise
+export function onSessionExpired(handler: (() => void) | null) {
+  sessionExpiredHandler = handler
 }
 
 type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean }
 
-const NO_REFRESH_PATHS = ['/auth/login', '/auth/refresh', '/auth/register']
+/** API `/auth/*` không bao giờ tự refresh: login/register/reset trả 401 là lỗi nghiệp vụ. */
+const isAuthEndpoint = (url: string | undefined) => !!url && /(^|\/)auth\//.test(url)
 
 http.interceptors.response.use(
   (response) => response,
@@ -55,17 +41,23 @@ http.interceptors.response.use(
       error.response?.status === 401 &&
       config !== undefined &&
       !config._retried &&
-      !NO_REFRESH_PATHS.some((path) => config.url?.includes(path))
+      !isAuthEndpoint(config.url)
 
     if (shouldRefresh) {
       config._retried = true
+      // Lỗi tạm thời khi refresh (mất mạng) ném ra ở đây, phiên phía client được giữ nguyên.
       const token = await refreshAccessToken()
       if (token) {
         config.headers.Authorization = `Bearer ${token}`
         return http(config)
       }
+      sessionExpiredHandler?.()
     }
 
-    return Promise.reject(toApiError(error))
+    const apiError = toApiError(error)
+    // Admin khóa tài khoản giữa phiên: backend đã thu hồi phiên, client cũng phải bỏ.
+    if (apiError.is('ACCOUNT_LOCKED') && !isAuthEndpoint(config?.url)) sessionExpiredHandler?.()
+
+    return Promise.reject(apiError)
   },
 )

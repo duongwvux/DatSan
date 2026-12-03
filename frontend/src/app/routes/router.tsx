@@ -20,18 +20,19 @@ const notFound = page(
 
 export const router = createBrowserRouter([
   {
-    path: routes.login,
-    lazy: page(
-      () => import('@/pages/login'),
-      (m) => m.LoginPage,
-    ),
-  },
-  {
+    // Các trang xác thực dùng chung khung chia đôi (form + ảnh sân).
     lazy: page(
       () => import('@/app/layouts/auth-layout'),
       (m) => m.AuthLayout,
     ),
     children: [
+      {
+        path: routes.login,
+        lazy: page(
+          () => import('@/pages/login'),
+          (m) => m.LoginPage,
+        ),
+      },
       {
         path: routes.register,
         lazy: page(
@@ -49,22 +50,22 @@ export const router = createBrowserRouter([
       {
         path: routes.forgotPassword,
         lazy: page(
-          () => import('@/pages/password-recovery'),
+          () => import('@/pages/forgot-password'),
           (m) => m.ForgotPasswordPage,
         ),
       },
       {
         path: routes.resetPassword,
         lazy: page(
-          () => import('@/pages/password-recovery'),
+          () => import('@/pages/reset-password'),
           (m) => m.ResetPasswordPage,
         ),
       },
       {
-        path: routes.oauthCallback,
+        path: routes.authCallback,
         lazy: page(
-          () => import('@/pages/oauth-callback'),
-          (m) => m.OAuthCallbackPage,
+          () => import('@/pages/auth-callback'),
+          (m) => m.AuthCallbackPage,
         ),
       },
     ],

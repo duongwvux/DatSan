@@ -1,6 +1,6 @@
 import { MailWarning } from 'lucide-react'
 import { useCurrentUser } from '@/entities/session'
-import { ResendVerification } from './resend-verification'
+import { ResendVerificationButton } from './resend-verification-button'
 
 /** Q01 — nhắc xác thực email khi `emailVerified = false`. */
 export function EmailVerificationBanner() {
@@ -13,7 +13,7 @@ export function EmailVerificationBanner() {
         <p className="flex-1">
           Email <strong>{user.email}</strong> chưa được xác thực. Hãy mở link trong email để có thể đặt sân.
         </p>
-        <ResendVerification defaultEmail={user.email} compact />
+        <ResendVerificationButton email={user.email} size="sm" />
       </div>
     </div>
   )

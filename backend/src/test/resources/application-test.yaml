@@ -1,0 +1,13 @@
+# Test chạy trên H2 ở chế độ PostgreSQL với cùng migration Flyway.
+spring:
+  datasource:
+    url: jdbc:h2:mem:datsan;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+
+datsan:
+  auth:
+    public-base-url: http://localhost:5173
+    allowed-origins: http://localhost:5173
+    cookie:
+      secure: false

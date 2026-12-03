@@ -3,23 +3,15 @@ import { useMutation } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router'
-import { sessionApi, useSessionStore } from '@/entities/session'
-import { OAUTH_RETURN_KEY, routes } from '@/shared/config'
-import { Button, FormAlert, Input, Label } from '@/shared/ui'
-import { loginErrorMessage } from '../model/login-error'
+import { broadcastSession, sessionApi, useSessionStore } from '@/entities/session'
+import { accessTokenStore } from '@/shared/api'
+import { routes } from '@/shared/config'
+import { Button, Input, Label } from '@/shared/ui'
+import { loginErrorMessage } from '../lib/error-messages'
 import { loginSchema, type LoginValues } from '../model/login-schema'
 
-/** UC-03 — đăng nhập bằng email/mật khẩu hoặc Google (Q18). */
-export function LoginForm({
-  onSuccess,
-  googleError,
-  returnTo,
-}: {
-  onSuccess?: () => void
-  googleError?: boolean
-  /** Trang quay lại sau khi đăng nhập Google. */
-  returnTo?: string
-}) {
+/** F02 — đăng nhập bằng email/mật khẩu. Sai 5 lần backend khóa tạm 15 phút (429 + Retry-After). */
+export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
   const signIn = useSessionStore((state) => state.signIn)
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -29,9 +21,19 @@ export function LoginForm({
   const login = useMutation({
     mutationFn: async (values: LoginValues) => {
       const { accessToken } = await sessionApi.login(values)
-      signIn(accessToken, await sessionApi.getMe())
+      // GET /users/me cần Bearer: ghi token trước, rồi mới đánh dấu đã đăng nhập khi có User.
+      accessTokenStore.set(accessToken)
+      try {
+        signIn(accessToken, await sessionApi.getMe())
+      } catch (error) {
+        accessTokenStore.set(null)
+        throw error
+      }
     },
-    onSuccess,
+    onSuccess: () => {
+      broadcastSession('login')
+      onSuccess?.()
+    },
     onError: (error) => form.setError('root', { message: loginErrorMessage(error) }),
   })
 
@@ -39,9 +41,6 @@ export function LoginForm({
 
   return (
     <form onSubmit={form.handleSubmit((values) => login.mutate(values))} className="space-y-4" noValidate>
-      {googleError && !errors.root && (
-        <FormAlert>Đăng nhập Google không thành công. Vui lòng thử lại hoặc dùng email.</FormAlert>
-      )}
       <div className="space-y-2">
         <Label htmlFor="email">Email</Label>
         <Input
@@ -54,11 +53,11 @@ export function LoginForm({
         {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
       </div>
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
+        <div className="flex items-baseline justify-between">
           <Label htmlFor="password">Mật khẩu</Label>
           <Link
             to={routes.forgotPassword}
-            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+            className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
           >
             Quên mật khẩu?
           </Link>
@@ -72,18 +71,14 @@ export function LoginForm({
         />
         {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
       </div>
-      {errors.root && <FormAlert>{errors.root.message}</FormAlert>}
+      {errors.root && (
+        <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {errors.root.message}
+        </p>
+      )}
       <Button type="submit" className="w-full" size="lg" disabled={login.isPending}>
         {login.isPending && <Loader2 className="animate-spin" />}
         Đăng nhập
-      </Button>
-      <Button variant="outline" className="w-full" size="lg" asChild>
-        <a
-          href="/oauth2/authorization/google"
-          onClick={() => returnTo && sessionStorage.setItem(OAUTH_RETURN_KEY, returnTo)}
-        >
-          Tiếp tục với Google
-        </a>
       </Button>
     </form>
   )

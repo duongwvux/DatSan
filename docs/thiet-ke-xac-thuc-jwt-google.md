@@ -261,6 +261,7 @@ Các path dưới đây có tiền tố `/api/v1`, trừ hai route Google đã m
 | POST `/auth/password-resets` | token, newPassword | 204 |
 | GET `/users/me` | Bearer | 200 theo Q17 |
 | POST `/users/me/password-changes` | Bearer, currentPassword, newPassword | 204, thu hồi phiên |
+| GET `/users/me/sign-in-methods` | Bearer | 200 `{hasPassword, providers}`; trang hồ sơ ẩn đổi mật khẩu với tài khoản chỉ có Google (mục 9) |
 | POST `/auth/google-link-requests` | Bearer + xác thực lại gần đây | 200 URL bắt đầu giao dịch link ngắn hạn; endpoint bổ sung |
 
 URL link chỉ là yêu cầu OAuth2 được backend xây dựng, không chứa JWT/refresh/local userId làm bằng chứng. State gắn server-side với userId/sid và trình duyệt. Với link, tái xác thực local bằng mật khẩu hoặc Google hiện đã liên kết; chi tiết DTO xác thực lại cần ghi trong OpenAPI trước khi làm tính năng liên kết.

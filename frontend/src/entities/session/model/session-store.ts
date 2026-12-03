@@ -9,6 +9,7 @@ interface SessionState {
   user: CurrentUser | null
   signIn: (accessToken: string, user: CurrentUser) => void
   setUser: (user: CurrentUser) => void
+  /** Xóa access token và User khỏi bộ nhớ. Cookie refresh do backend xóa khi gọi logout. */
   signOut: () => void
   markAnonymous: () => void
 }
@@ -22,7 +23,7 @@ export const useSessionStore = create<SessionState>((set) => ({
   },
   setUser: (user) => set({ status: 'authenticated', user }),
   signOut: () => {
-    accessTokenStore.set(null)
+    accessTokenStore.revoke()
     set({ status: 'anonymous', user: null })
   },
   markAnonymous: () => set({ status: 'anonymous', user: null }),
@@ -30,5 +31,20 @@ export const useSessionStore = create<SessionState>((set) => ({
 
 export const useCurrentUser = () => useSessionStore((state) => state.user)
 
+export const useSessionStatus = () => useSessionStore((state) => state.status)
+
 export const useHasRole = (role: Role) =>
   useSessionStore((state) => state.user?.roles.includes(role) ?? false)
+
+/**
+ * Áp kết quả khôi phục phiên, trừ khi người dùng đã đăng xuất trong lúc chờ
+ * (generation của access token đã đổi).
+ */
+export const sessionGeneration = () => accessTokenStore.generation()
+
+export function applyRestoredSession(user: CurrentUser | null, startedAt: number) {
+  if (accessTokenStore.generation() !== startedAt) return
+  const { setUser, markAnonymous } = useSessionStore.getState()
+  if (user) setUser(user)
+  else markAnonymous()
+}

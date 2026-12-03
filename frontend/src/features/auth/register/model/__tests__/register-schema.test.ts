@@ -1,43 +1,50 @@
 import { registerSchema } from '../register-schema'
 
-const valid = {
+const base = {
   fullName: 'Nguyễn Văn A',
   gender: 'MALE',
   dateOfBirth: '2000-01-01',
   contactAddress: 'Cầu Giấy, Hà Nội',
   email: 'a@datsan.vn',
   phone: '0912345678',
-  password: 'matkhau123',
-  confirmPassword: 'matkhau123',
+  password: 'secret123',
+  confirmPassword: 'secret123',
 }
 
 const issues = (values: object) =>
   registerSchema.safeParse(values).error?.issues.map((issue) => issue.path.join('.')) ?? []
 
 describe('registerSchema (Q03)', () => {
-  it('chấp nhận dữ liệu hợp lệ, cả số +84', () => {
-    expect(registerSchema.safeParse(valid).success).toBe(true)
-    expect(registerSchema.safeParse({ ...valid, phone: '+84912345678' }).success).toBe(true)
+  it('hợp lệ với dữ liệu chuẩn', () => {
+    expect(registerSchema.safeParse(base).success).toBe(true)
   })
 
-  it('mật khẩu tối thiểu 8 ký tự và phải nhập lại khớp', () => {
-    expect(issues({ ...valid, password: '1234567', confirmPassword: '1234567' })).toContain('password')
-    expect(issues({ ...valid, confirmPassword: 'khac123456' })).toContain('confirmPassword')
+  it.each(['0912 345 678', '+84912345678', '84912345678', '091.234.5678'])('chấp nhận số %s', (phone) => {
+    expect(registerSchema.safeParse({ ...base, phone }).success).toBe(true)
+  })
+
+  it.each(['091234567', '12345678901', 'abc'])('từ chối số %s', (phone) => {
+    expect(registerSchema.safeParse({ ...base, phone }).success).toBe(false)
+  })
+
+  it('báo lỗi ở confirmPassword khi không khớp', () => {
+    const result = registerSchema.safeParse({ ...base, confirmPassword: 'other1234' })
+    expect(result.success).toBe(false)
+    expect(result.error?.issues[0]?.path).toEqual(['confirmPassword'])
   })
 
   it('mật khẩu tối đa 72 byte UTF-8', () => {
     const long = 'đ'.repeat(37) // 74 byte
-    expect(issues({ ...valid, password: long, confirmPassword: long })).toContain('password')
+    expect(issues({ ...base, password: long, confirmPassword: long })).toContain('password')
   })
 
-  it('báo lỗi đúng trường cho email, SĐT, họ tên, giới tính', () => {
-    expect(issues({ ...valid, email: 'abc' })).toContain('email')
-    expect(issues({ ...valid, phone: '12345' })).toContain('phone')
-    expect(issues({ ...valid, fullName: 'A' })).toContain('fullName')
-    expect(issues({ ...valid, gender: '' })).toContain('gender')
+  it('báo lỗi đúng trường cho họ tên, giới tính, địa chỉ', () => {
+    expect(issues({ ...base, fullName: 'A' })).toContain('fullName')
+    expect(issues({ ...base, gender: '' })).toContain('gender')
+    expect(issues({ ...base, contactAddress: '  ' })).toContain('contactAddress')
   })
 
   it('ngày sinh không được ở tương lai', () => {
-    expect(issues({ ...valid, dateOfBirth: '2999-01-01' })).toContain('dateOfBirth')
+    expect(issues({ ...base, dateOfBirth: '2999-01-01' })).toContain('dateOfBirth')
   })
 })

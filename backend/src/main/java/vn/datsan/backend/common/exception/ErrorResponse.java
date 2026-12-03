@@ -6,7 +6,7 @@ import java.util.List;
 public record ErrorResponse(
     String code,
     String message,
-    Instant timeStamp,
+    Instant timestamp,
     String path,
     String traceId,
     List<FieldErrorResponse> errors

@@ -33,21 +33,18 @@ public class OneTimeToken {
     private UUID userId;
 
     @Enumerated(EnumType.STRING)
-    @Column(
-        name = "purpose",
-        nullable = false,
-        updatable = false,
-        columnDefinition = "TEXT"
-    )
+    @Column(name = "purpose", nullable = false, updatable = false, length = 30)
     private Purpose purpose;
 
-    @Column(
-        name = "token_hash",
-        nullable = false,
-        updatable = false,
-        columnDefinition = "TEXT"
-    )
+    @Column(name = "token_hash", nullable = false, updatable = false, length = 64)
     private String tokenHash;
+
+    /** Email (đã chuẩn hóa) mà token này được gửi tới; token chỉ có giá trị với email đó. */
+    @Column(name = "target_email", updatable = false, length = 254)
+    private String targetEmail;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
 
     @Column(name = "expires_at", nullable = false, updatable = false)
     private Instant expiresAt;
@@ -63,10 +60,13 @@ public class OneTimeToken {
             UUID userId,
             Purpose purpose,
             String tokenHash,
+            String targetEmail,
+            Instant createdAt,
             Instant expiresAt
     ) {
         this.userId = Objects.requireNonNull(userId, "userId");
         this.purpose = Objects.requireNonNull(purpose, "purpose");
+        this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
         this.expiresAt = Objects.requireNonNull(expiresAt, "expiresAt");
 
         if (tokenHash == null || tokenHash.isBlank()) {
@@ -75,6 +75,7 @@ public class OneTimeToken {
 
         this.id = UUID.randomUUID();
         this.tokenHash = tokenHash;
+        this.targetEmail = targetEmail;
     }
 
     public boolean isConsumed() {

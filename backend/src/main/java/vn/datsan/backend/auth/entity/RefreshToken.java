@@ -27,19 +27,21 @@ public class RefreshToken {
     @Column(name = "session_id", nullable = false, updatable = false)
     private UUID sessionId;
 
-    @Column(
-        name = "token_hash",
-        nullable = false,
-        updatable = false,
-        columnDefinition = "TEXT"
-    )
+    @Column(name = "token_hash", nullable = false, updatable = false, length = 64)
     private String tokenHash;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
 
     @Column(name = "expires_at", nullable = false, updatable = false)
     private Instant expiresAt;
 
     @Column(name = "consumed_at")
     private Instant consumedAt;
+
+    /** Token thay thế sau khi rotate; giữ lại để lần theo chuỗi khi phát hiện reuse. */
+    @Column(name = "replaced_by_id")
+    private UUID replacedById;
 
     protected RefreshToken() {
         // JPA
@@ -48,9 +50,11 @@ public class RefreshToken {
     public RefreshToken(
             UUID sessionId,
             String tokenHash,
+            Instant createdAt,
             Instant expiresAt
     ) {
         this.sessionId = Objects.requireNonNull(sessionId, "sessionId");
+        this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
         this.expiresAt = Objects.requireNonNull(expiresAt, "expiresAt");
 
         if (tokenHash == null || tokenHash.isBlank()) {
@@ -70,8 +74,10 @@ public class RefreshToken {
         return !now.isBefore(expiresAt);
     }
 
-    public void consume(Instant now) {
+    /** Đánh dấu đã dùng và ghi nhận token thay thế. */
+    public void consume(Instant now, UUID replacedById) {
         Objects.requireNonNull(now, "now");
+        Objects.requireNonNull(replacedById, "replacedById");
 
         if (isConsumed()) {
             throw new IllegalStateException(
@@ -84,5 +90,6 @@ public class RefreshToken {
         }
 
         this.consumedAt = now;
+        this.replacedById = replacedById;
     }
 }

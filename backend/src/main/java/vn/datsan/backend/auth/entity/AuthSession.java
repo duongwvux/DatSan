@@ -28,7 +28,7 @@ public class AuthSession {
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
-    @Column(name = "revoke_reason", columnDefinition = "TEXT")
+    @Column(name = "revoke_reason", length = 50)
     private String revokeReason;
 
     protected AuthSession() {

@@ -1,0 +1,121 @@
+package vn.datsan.backend.user.service;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import lombok.RequiredArgsConstructor;
+import vn.datsan.backend.common.exception.ApiException;
+import vn.datsan.backend.user.entity.User;
+import vn.datsan.backend.user.repository.UserRepository;
+
+/**
+ * Hợp đồng tài khoản mà module auth (và admin) dùng. Module user không phụ thuộc
+ * ngược lại auth.
+ */
+@Service
+@RequiredArgsConstructor
+public class UserAccountService {
+    private static final String EMAIL_CONSTRAINT = "uq_users_normalized_email";
+
+    private final UserRepository users;
+    private final Clock clock;
+
+    @Transactional(readOnly = true)
+    public Optional<User> findById(UUID userId) {
+        return users.findById(userId);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<User> findByEmail(String email) {
+        return users.findByNormalizedEmail(EmailNormalizer.normalize(email));
+    }
+
+    /** Tạo tài khoản đăng ký bằng email: PLAYER, ACTIVE, chưa xác thực email. */
+    @Transactional
+    public User createLocalPlayer(String fullName, String email, String phone) {
+        return create(fullName, email, phone, null, false);
+    }
+
+    /** Tạo tài khoản từ Google với email đã được Google xác minh. */
+    @Transactional
+    public User createGooglePlayer(String fullName, String email, String avatarUrl) {
+        return create(fullName, email, null, avatarUrl, true);
+    }
+
+    @Transactional
+    public void markEmailVerified(UUID userId) {
+        users.findById(userId)
+            .ifPresent(user -> user.markEmailVerified(clock.instant()));
+    }
+
+    private User create(
+            String fullName,
+            String email,
+            String phone,
+            String avatarUrl,
+            boolean emailVerified
+    ) {
+        String displayEmail = email.trim();
+        String normalizedEmail = EmailNormalizer.normalize(email);
+
+        if (users.existsByNormalizedEmail(normalizedEmail)) {
+            throw emailAlreadyExists();
+        }
+
+        Instant now = clock.instant();
+        User user = new User(
+            fullName.trim(),
+            displayEmail,
+            normalizedEmail,
+            phone,
+            now
+        );
+
+        if (avatarUrl != null) {
+            user.changeAvatarUrl(avatarUrl, now);
+        }
+
+        if (emailVerified) {
+            user.markEmailVerified(now);
+        }
+
+        try {
+            // Hai đăng ký đồng thời cùng email: UNIQUE ở DB quyết định.
+            return users.saveAndFlush(user);
+        } catch (DataIntegrityViolationException ex) {
+            if (isEmailConstraint(ex)) {
+                throw emailAlreadyExists();
+            }
+
+            throw ex;
+        }
+    }
+
+    private static boolean isEmailConstraint(DataIntegrityViolationException ex) {
+        if (ex.getCause() instanceof ConstraintViolationException cause) {
+            String name = cause.getConstraintName();
+
+            return name != null
+                && name.toLowerCase(Locale.ROOT).contains(EMAIL_CONSTRAINT);
+        }
+
+        return false;
+    }
+
+    private static ApiException emailAlreadyExists() {
+        return new ApiException(
+            HttpStatus.CONFLICT,
+            "EMAIL_ALREADY_EXISTS",
+            "Email đã được sử dụng."
+        );
+    }
+}

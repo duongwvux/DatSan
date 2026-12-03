@@ -51,3 +51,9 @@ export interface ChangePasswordRequest {
   currentPassword: string
   newPassword: string
 }
+
+/** GET /users/me/sign-in-methods: tài khoản chỉ có Google thì `hasPassword = false`. */
+export interface SignInMethods {
+  hasPassword: boolean
+  providers: string[]
+}

@@ -2,13 +2,17 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { useForm } from 'react-hook-form'
-import { GENDER_LABEL, sessionApi, type Gender } from '@/entities/session'
-import { ApiError, errorMessage } from '@/shared/api'
+import { GENDER_LABEL, type Gender } from '@/entities/session'
+import { ApiError } from '@/shared/api'
+import { applyServerFieldErrors } from '@/shared/lib'
 import { Button, FormAlert, FormField, Input, NativeSelect } from '@/shared/ui'
+import { register } from '../api/register'
 import { registerSchema, type RegisterValues } from '../model/register-schema'
 
-/** UC-02 — đăng ký tài khoản thành viên. Thành công thì báo kiểm tra email (Q01). */
-export function RegisterForm({ onRegistered }: { onRegistered: (email: string) => void }) {
+const FIELDS = ['fullName', 'gender', 'dateOfBirth', 'contactAddress', 'email', 'phone', 'password'] as const
+
+/** UC-02 / F01 — đăng ký bằng email. Tài khoản mới chưa xác thực email, chưa có phiên (Q01). */
+export function RegisterForm({ onSuccess }: { onSuccess: (email: string) => void }) {
   const form = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
@@ -24,35 +28,34 @@ export function RegisterForm({ onRegistered }: { onRegistered: (email: string) =
   })
   const { errors } = form.formState
 
-  const register = useMutation({
+  const mutation = useMutation({
     mutationFn: (values: RegisterValues) =>
-      sessionApi.register({
+      register({
         fullName: values.fullName.trim(),
         gender: values.gender as Gender,
         dateOfBirth: values.dateOfBirth,
         contactAddress: values.contactAddress.trim(),
-        email: values.email.trim().toLowerCase(),
+        email: values.email.trim(),
         phone: values.phone.trim(),
         password: values.password,
       }),
-    onSuccess: (_data, values) => onRegistered(values.email.trim().toLowerCase()),
+    onSuccess: (data) => onSuccess(data.email),
     onError: (error) => {
-      if (error instanceof ApiError && error.is('EMAIL_ALREADY_EXISTS'))
-        return form.setError('email', { message: 'Email này đã có tài khoản.' })
-      if (error instanceof ApiError && error.is('PHONE_ALREADY_EXISTS'))
-        return form.setError('phone', { message: 'Số điện thoại này đã có tài khoản.' })
-      if (error instanceof ApiError && error.fieldErrors.length) {
-        error.fieldErrors.forEach((fieldError) =>
-          form.setError(fieldError.field as keyof RegisterValues, { message: fieldError.message }),
-        )
+      if (error instanceof ApiError && error.is('EMAIL_ALREADY_EXISTS')) {
+        form.setError('email', { message: 'Email này đã có tài khoản. Hãy đăng nhập.' })
         return
       }
-      form.setError('root', { message: errorMessage(error) })
+      if (error instanceof ApiError && error.is('PHONE_ALREADY_EXISTS')) {
+        form.setError('phone', { message: 'Số điện thoại này đã có tài khoản.' })
+        return
+      }
+      if (applyServerFieldErrors(error, form.setError, FIELDS)) return
+      form.setError('root', { message: error.message })
     },
   })
 
   return (
-    <form onSubmit={form.handleSubmit((values) => register.mutate(values))} className="space-y-4" noValidate>
+    <form onSubmit={form.handleSubmit((values) => mutation.mutate(values))} className="space-y-4" noValidate>
       <FormField label="Họ và tên" htmlFor="fullName" error={errors.fullName?.message} required>
         <Input
           id="fullName"
@@ -153,8 +156,8 @@ export function RegisterForm({ onRegistered }: { onRegistered: (email: string) =
         </FormField>
       </div>
       {errors.root && <FormAlert>{errors.root.message}</FormAlert>}
-      <Button type="submit" size="lg" className="w-full" disabled={register.isPending}>
-        {register.isPending && <Loader2 className="animate-spin" />}
+      <Button type="submit" size="lg" className="w-full" disabled={mutation.isPending}>
+        {mutation.isPending && <Loader2 className="animate-spin" />}
         Tạo tài khoản
       </Button>
     </form>

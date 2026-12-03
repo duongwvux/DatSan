@@ -5,7 +5,7 @@ import { useCurrentUser, useSessionStore } from '@/entities/session'
 import type { VenueDetail } from '@/entities/venue'
 import { BookingCheckout } from '@/features/create-booking'
 import { TimeSlotGrid, type SlotSelection } from '@/features/select-time-slots'
-import { ResendVerification } from '@/features/auth/verify-email'
+import { ResendVerificationButton } from '@/features/auth/verify-email'
 import { routes } from '@/shared/config'
 import { dayjs } from '@/shared/lib'
 import { Button, Skeleton } from '@/shared/ui'
@@ -66,7 +66,7 @@ export function BookingSection({ venue }: { venue: VenueDetail }) {
           <p className="flex-1 text-sm">
             Bạn cần xác thực email trước khi đặt sân. Hãy mở link trong email đã gửi.
           </p>
-          <ResendVerification defaultEmail={user.email} compact />
+          <ResendVerificationButton email={user.email} size="sm" />
         </div>
       ) : selection ? (
         <BookingCheckout

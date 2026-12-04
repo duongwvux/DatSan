@@ -5,6 +5,8 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/datsan}
     username: ${DB_USERNAME:datsan}
     password: ${DB_PASSWORD:datsan}
+  flyway:
+    locations: classpath:db/migration,classpath:db/vendor/{vendor}
   jpa:
     open-in-view: false
     hibernate:

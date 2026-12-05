@@ -5,11 +5,36 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/datsan}
     username: ${DB_USERNAME:datsan}
     password: ${DB_PASSWORD:datsan}
+  flyway:
+    locations: classpath:db/migration,classpath:db/vendor/{vendor}
   jpa:
     open-in-view: false
     hibernate:
       # Schema do Flyway quản lý; Hibernate chỉ kiểm tra khớp entity.
       ddl-auto: validate
+  mail:
+    # Gửi email thật qua SMTP. Gmail: MAIL_HOST=smtp.gmail.com, MAIL_USERNAME=<địa chỉ Gmail>,
+    # MAIL_PASSWORD=<App Password 16 ký tự, không phải mật khẩu Gmail>.
+    # Để trống MAIL_HOST thì không gửi gì, nội dung email được ghi ra log với tiền tố [DEV MAIL].
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      "[mail.smtp.auth]": true
+      # Bắt buộc STARTTLS để mật khẩu SMTP không bao giờ đi dạng rõ.
+      "[mail.smtp.starttls.enable]": true
+      "[mail.smtp.starttls.required]": true
+      # Không để luồng gửi email treo vô hạn khi SMTP không phản hồi (đơn vị ms).
+      "[mail.smtp.connectiontimeout]": 10000
+      "[mail.smtp.timeout]": 10000
+      "[mail.smtp.writetimeout]": 10000
+
+management:
+  health:
+    mail:
+      # Không để health check của backend kết nối SMTP: Gmail chậm hoặc lỗi không có nghĩa là backend hỏng.
+      enabled: false
 
 server:
   # Chạy sau reverse proxy cùng origin: tin header X-Forwarded-* từ proxy.
@@ -37,3 +62,21 @@ datsan:
       private-key-location: ${JWT_PRIVATE_KEY_LOCATION:}
     cookie:
       secure: ${AUTH_COOKIE_SECURE:true}
+  payment:
+    sepay:
+      # API key đặt ở mục Webhooks của SePay (chứng thực "API Key"). Trống thì webhook từ chối mọi request.
+      api-key: ${SEPAY_WEBHOOK_API_KEY:}
+    # Q16: bản demo dùng một tài khoản nhận tiền (đã liên kết SePay) cho mọi địa điểm.
+    # Thiếu số tài khoản thì không tạo được mã thanh toán (503).
+    default-payout:
+      bank-bin: ${PAYOUT_BANK_BIN:970422}
+      bank-name: ${PAYOUT_BANK_NAME:MB Bank}
+      account-number: ${PAYOUT_ACCOUNT_NUMBER:}
+      account-holder: ${PAYOUT_ACCOUNT_HOLDER:}
+  mail:
+    # Người gửi, ví dụ "DatSan <ten@gmail.com>". Gmail chỉ cho gửi bằng chính địa chỉ đăng nhập
+    # (hoặc alias đã xác minh). Để trống thì dùng MAIL_USERNAME.
+    from: ${MAIL_FROM:}
+  jobs:
+    # Tác vụ nền A4–A6 (TV3); tắt khi chạy test.
+    enabled: ${JOBS_ENABLED:true}

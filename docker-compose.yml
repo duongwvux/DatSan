@@ -33,6 +33,18 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       # Để trống: sinh khóa JWT tạm mỗi lần khởi động (token cũ mất hiệu lực khi restart).
       JWT_PRIVATE_KEY_LOCATION: ${JWT_PRIVATE_KEY_LOCATION:-}
+      # Email (TV3). Để trống MAIL_HOST: email chỉ in ra log [DEV MAIL]. Gmail: xem docs/tv3.
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      # Thanh toán SePay (TV3). Thiếu PAYOUT_ACCOUNT_NUMBER thì không tạo được mã VietQR.
+      SEPAY_WEBHOOK_API_KEY: ${SEPAY_WEBHOOK_API_KEY:-}
+      PAYOUT_BANK_BIN: ${PAYOUT_BANK_BIN:-970422}
+      PAYOUT_BANK_NAME: ${PAYOUT_BANK_NAME:-MB Bank}
+      PAYOUT_ACCOUNT_NUMBER: ${PAYOUT_ACCOUNT_NUMBER:-}
+      PAYOUT_ACCOUNT_HOLDER: ${PAYOUT_ACCOUNT_HOLDER:-}
     ports:
       - "8080:8080"
 

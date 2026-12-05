@@ -103,6 +103,12 @@ SELECT md5('datsan-week2-maintenance-' || (current_date + 1))::uuid, court_id,
 FROM demo_courts WHERE n = 1 AND court_no = 1
 ON CONFLICT (id) DO NOTHING;
 
+-- A complete rate schedule for exercising quotes and holds on the demo courts.
+INSERT INTO court_price_rules (id, court_id, from_time, to_time, price_per_30min)
+SELECT md5('demo-rate-' || court_id)::uuid, court_id, time '00:00', time '23:59', 60000
+FROM demo_courts
+ON CONFLICT (id) DO NOTHING;
+
 SELECT current_date + 1 AS demo_date, court_id AS demo_court FROM demo_courts WHERE n = 1 AND court_no = 1;
 DROP VIEW demo_courts, demo_venues;
 COMMIT;

@@ -2,6 +2,7 @@ package vn.datsan.backend.user.service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,7 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
 import vn.datsan.backend.common.exception.ApiException;
+import vn.datsan.backend.user.entity.Role;
 import vn.datsan.backend.user.entity.User;
+import vn.datsan.backend.user.entity.UserStatus;
 import vn.datsan.backend.user.repository.UserRepository;
 
 /**
@@ -32,6 +35,12 @@ public class UserAccountService {
     @Transactional(readOnly = true)
     public Optional<User> findById(UUID userId) {
         return users.findById(userId);
+    }
+
+    /** Tài khoản đang hoạt động có vai trò này, ví dụ để báo quản trị viên khoản hoàn quá hạn. */
+    @Transactional(readOnly = true)
+    public List<UUID> findActiveIdsByRole(Role role) {
+        return users.findIdsByRoleAndStatus(role, UserStatus.ACTIVE);
     }
 
     @Transactional(readOnly = true)

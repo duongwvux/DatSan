@@ -1,0 +1,3 @@
+# Biến môi trường cho docker compose: chứa mật khẩu SMTP, API key. Mẫu ở .env.example.
+/.env
+/backend/.env

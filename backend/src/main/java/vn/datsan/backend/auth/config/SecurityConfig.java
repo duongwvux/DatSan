@@ -5,6 +5,7 @@ import java.time.Duration;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -46,6 +47,8 @@ import vn.datsan.backend.common.exception.ErrorResponseWriter;
 @RequiredArgsConstructor
 public class SecurityConfig {
     private static final String AUTH_API = "/api/v1/auth/";
+    /** Webhook SePay (TV3): xác thực bằng API key riêng của SePay, không dùng JWT. */
+    private static final String SEPAY_WEBHOOK = "/api/v1/payments/sepay/webhook";
 
     private final AuthProperties properties;
     private final SessionJwtAuthenticationConverter jwtAuthenticationConverter;
@@ -85,6 +88,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/auth/**").permitAll()
                 .requestMatchers("/oauth2/**", "/login/oauth2/**").permitAll()
                 .requestMatchers("/actuator/health", "/error").permitAll()
+                .requestMatchers(HttpMethod.POST, SEPAY_WEBHOOK).permitAll()
                 // Các module khác thêm API công khai (tìm sân, xem lịch...) tại đây.
                 .anyRequest().authenticated())
             .oauth2ResourceServer(resourceServer -> resourceServer
@@ -170,13 +174,18 @@ public class SecurityConfig {
 
     /**
      * Các endpoint auth công khai không đọc Bearer: access token cũ còn nằm trong bộ
-     * nhớ frontend không được làm hỏng đăng nhập hay refresh.
+     * nhớ frontend không được làm hỏng đăng nhập hay refresh. Webhook SePay dùng header
+     * Authorization cho API key của SePay, không phải JWT.
      */
     private static BearerTokenResolver bearerTokenResolver() {
         DefaultBearerTokenResolver delegate = new DefaultBearerTokenResolver();
 
-        return request -> request.getRequestURI().startsWith(AUTH_API)
-            ? null
-            : delegate.resolve(request);
+        return request -> {
+            String uri = request.getRequestURI();
+
+            return uri.startsWith(AUTH_API) || uri.equals(SEPAY_WEBHOOK)
+                ? null
+                : delegate.resolve(request);
+        };
     }
 }

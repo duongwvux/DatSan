@@ -108,7 +108,7 @@ Phạm vi: 21 use case theo `use-case-api.md` mục 1 (bắt buộc G1–G6, nê
 ### Tuần 4 (19/10 – 25/10): Chức năng lõi, phần 2 + ghép luồng
 
 - [ ] **TV1:** trang chi tiết sân; ghép component chọn khung giờ của TV2 vào trang
-- [ ] **TV2:** WebSocket STOMP phát sự kiện khi khung giờ đổi trạng thái (topic `/topic/courts/{id}/{date}`); `@Scheduled` tự hủy đơn HOLD quá hạn; frontend subscribe để lịch tự cập nhật
+- [x] **TV2:** WebSocket STOMP phát sự kiện khi khung giờ đổi trạng thái (topic `/topic/courts/{id}/{date}`); `@Scheduled` xử lý đơn HOLD quá hạn qua PAYMENT_GRACE rồi EXPIRED; frontend subscribe để lịch tự cập nhật. [API xử lý đơn cho giao diện chủ sân](../backend/src/main/java/vn/datsan/backend/booking/controller/OwnerBookingController.java) và [kiểm thử tích hợp](../backend/src/test/java/vn/datsan/backend/booking/OwnerBookingApiTest.java).
 - [ ] **TV3:** màn hình thanh toán QR có đếm ngược; nhận sự kiện "đã thanh toán" qua WebSocket (dùng hạ tầng của TV2) để tự chuyển trang
 - [ ] **TV4:** API và giao diện lịch đặt dạng tuần cho chủ sân; xác nhận/hủy đơn thủ công _(v3: duyệt/từ chối đơn PAID, đặt hộ Guest, chốt COMPLETED/NO_SHOW — lõi chuyển trạng thái do TV2)_
 - [ ] **TV5:** điều phối ghép nối, review PR; viết test tích hợp luồng đặt – thanh toán bằng Testcontainers + MockMvc

@@ -429,7 +429,7 @@ export function tick() {
   const nowMs = Date.now()
   let changed = false
   for (const booking of db.bookings) {
-    // Mock: giả lập webhook SePay báo đã chuyển khoản.
+    // Mock: giả lập VNPAY báo thanh toán thành công.
     if (booking.autoPayAt && nowMs >= booking.autoPayAt && db.settings.autoPay) {
       if (booking.status === 'HOLD' || booking.status === 'PAYMENT_GRACE') {
         markPaid(booking)

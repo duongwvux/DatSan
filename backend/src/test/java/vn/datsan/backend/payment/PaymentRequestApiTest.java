@@ -1,7 +1,9 @@
 package vn.datsan.backend.payment;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -50,7 +52,7 @@ class PaymentRequestApiTest {
     }
 
     @Test
-    void createsVietQrOnceAndReturnsTheSameRequestAfterwards() throws Exception {
+    void eachCallCreatesANewSignedVnpayLink() throws Exception {
         String code = code();
         Instant holdStart = Instant.now().truncatedTo(ChronoUnit.SECONDS);
         UUID booking = data.memberBooking(place, member, code, "HOLD", holdStart);
@@ -62,30 +64,38 @@ class PaymentRequestApiTest {
             .andExpect(status().isCreated())
             .andExpect(header().string("Location", endsWith("/payment-requests/current")))
             .andExpect(jsonPath("$.bookingId").value(booking.toString()))
+            .andExpect(jsonPath("$.provider").value("VNPAY"))
             .andExpect(jsonPath("$.amount").value((int) PaymentFixture.TOTAL))
             .andExpect(jsonPath("$.currency").value("VND"))
-            .andExpect(jsonPath("$.transferContent").value(code))
-            .andExpect(jsonPath("$.bankName").value("MB Bank"))
-            .andExpect(jsonPath("$.accountNumber").value("0123456789"))
-            .andExpect(jsonPath("$.accountHolder").value("CONG TY DATSAN"))
-            .andExpect(jsonPath("$.qrImageUrl").value(containsString(
-                "https://img.vietqr.io/image/970422-0123456789-compact2.png?amount=120000&addInfo=" + code)))
             .andExpect(jsonPath("$.status").value("PENDING"))
+            .andExpect(jsonPath("$.resultMessage").doesNotExist())
             .andExpect(jsonPath("$.expiresAt").value(holdStart.plusSeconds(300).toString()))
+            .andExpect(jsonPath("$.paymentUrl").value(startsWith("https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?")))
+            .andExpect(jsonPath("$.paymentUrl").value(containsString("vnp_Amount=12000000")))
+            .andExpect(jsonPath("$.paymentUrl").value(containsString("vnp_TmnCode=TESTTMN1")))
+            .andExpect(jsonPath("$.paymentUrl").value(containsString("vnp_TxnRef=" + code)))
+            .andExpect(jsonPath("$.paymentUrl").value(containsString("vnp_OrderInfo=Thanh+toan+don+dat+san+" + code)))
+            .andExpect(jsonPath("$.paymentUrl").value(containsString("vnp_SecureHash=")))
             .andReturn().getResponse().getContentAsString();
-        JsonNode created = json.readTree(body);
+        JsonNode first = json.readTree(body);
 
-        mvc.perform(post(URL, booking).with(as(member)))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.id").value(created.get("id").asString()));
         mvc.perform(get(URL + "/current", booking).with(as(member)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.id").value(created.get("id").asString()))
-            .andExpect(jsonPath("$.status").value("PENDING"));
+            .andExpect(jsonPath("$.id").value(first.get("id").asString()));
+
+        // Lần sau là một lần thanh toán mới, mã giao dịch khác; "current" trả lần mới nhất.
+        String again = mvc.perform(post(URL, booking).with(as(member)))
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        JsonNode second = json.readTree(again);
+        assertThat(second.get("id").asString()).isNotEqualTo(first.get("id").asString());
+        assertThat(second.get("paymentUrl").asString()).isNotEqualTo(first.get("paymentUrl").asString());
+        mvc.perform(get(URL + "/current", booking).with(as(member)))
+            .andExpect(jsonPath("$.id").value(second.get("id").asString()));
     }
 
     @Test
-    void noNewQrOnceTheHoldIsOver() throws Exception {
+    void noNewPaymentOnceTheHoldIsOver() throws Exception {
         // Còn HOLD trong DB nhưng đã quá 5 phút: coi như đã sang chờ đối soát dù A1 chưa chạy.
         UUID lateHold = data.memberBooking(place, member, code(), "HOLD", Instant.now().minusSeconds(330));
         UUID grace = data.memberBooking(place, member, code(), "PAYMENT_GRACE", Instant.now().minusSeconds(330));

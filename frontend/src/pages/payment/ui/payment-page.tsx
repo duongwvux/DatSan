@@ -23,7 +23,7 @@ export function PaymentPage() {
           <ArrowLeft /> Lịch đặt của tôi
         </Link>
       </Button>
-      <PageHeader title="Thanh toán" description="Chuyển khoản 100% tổng hóa đơn qua mã VietQR." />
+      <PageHeader title="Thanh toán" description="Thanh toán 100% tổng hóa đơn qua cổng VNPAY." />
       {isPending ? (
         <Skeleton className="h-80 w-full" />
       ) : isError ? (

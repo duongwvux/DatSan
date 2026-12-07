@@ -99,9 +99,9 @@ HOLD ──(thanh toán)──> PAID ──(qua giờ chơi)──> COMPLETED
 
 | Mã | Chức năng | Mô tả | Mức |
 |---|---|---|---|
-| F30 | Thanh toán QR | Mã VietQR có sẵn số tiền và nội dung là mã đơn, đồng hồ đếm ngược thời gian giữ chỗ; tự chuyển trang khi nhận được tiền | Bắt buộc |
-| F31 | Xác nhận tự động qua webhook | Khớp mã đơn và số tiền rồi chuyển đơn sang PAID. Chuyển thiếu thì đánh dấu "thanh toán thiếu"; chuyển sau khi đơn hết hạn thì ghi nhận "cần hoàn tiền"; webhook gửi lặp thì bỏ qua | Bắt buộc |
-| F32 | VNPay sandbox | Phương thức thứ hai: chuyển hướng sang cổng VNPay, xử lý Return URL và IPN, kiểm tra chữ ký | ~~Nên có~~ Ngoài phạm vi |
+| F30 | Thanh toán qua VNPAY | Nút chuyển sang cổng VNPAY (sandbox khi demo) với số tiền bằng 100% tổng hóa đơn, đồng hồ đếm ngược thời gian giữ chỗ; VNPAY đưa người dùng về trang thanh toán, tự chuyển trang khi đơn đã thanh toán. _(06/12: thay mã VietQR)_ | Bắt buộc |
+| F31 | Xác nhận tự động qua IPN và Return URL | Kiểm tra chữ ký HMAC-SHA512 và số tiền rồi chuyển đơn sang PAID. Giao dịch bị hủy hoặc lỗi thì cho thanh toán lại; tiền về sau khi đơn hết hạn hoặc đã thanh toán thì ghi nhận "cần hoàn tiền"; kết quả gửi lặp thì bỏ qua. _(06/12: thay webhook SePay)_ | Bắt buộc |
+| F32 | ~~VNPay sandbox~~ | ~~Phương thức thứ hai~~. Từ 06/12 VNPAY là phương thức thanh toán duy nhất, xem F30, F31 | Gộp vào F30–F31 |
 | F33 | Biên nhận | Xem biên nhận điện tử của đơn đã thanh toán | ~~Nên có~~ Ngoài phạm vi |
 | F34 | Đặt cọc | Chủ sân chọn thu toàn bộ hay chỉ cọc một phần, phần còn lại trả tại sân | ~~Tùy chọn~~ Ngoài phạm vi |
 

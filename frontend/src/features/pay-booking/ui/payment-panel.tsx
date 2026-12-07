@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, CheckCircle2, Clock, Copy, Loader2, TimerOff } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Clock, Copy, CreditCard, Loader2, TimerOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -17,7 +17,7 @@ import {
   formatVnd,
   useCountdown,
 } from '@/shared/lib'
-import { Button, ConfirmDialog, DetailList, Skeleton } from '@/shared/ui'
+import { Button, ConfirmDialog, DetailList } from '@/shared/ui'
 import { paymentPhase } from '../model/payment-phase'
 
 const HOLD_SECONDS = 5 * 60
@@ -42,8 +42,9 @@ function CopyValue({ value, label }: { value: string; label: string }) {
 }
 
 /**
- * UC-06 (B-02, B-11): mã VietQR + đếm ngược 5 phút; hết giờ thì ẩn QR và đếm 90 giây chờ đối soát;
- * nhận realtime (hoặc polling dự phòng) khi đơn sang PAID thì chuyển sang chi tiết đơn.
+ * UC-06 (B-02, B-11): đếm ngược 5 phút giữ chỗ, nút chuyển sang cổng VNPAY; VNPAY trả về trang này.
+ * Hết giờ thì không cho thanh toán nữa và đếm 90 giây chờ kết quả; nhận realtime (hoặc polling dự phòng)
+ * khi đơn sang PAID thì chuyển sang chi tiết đơn. Lần thanh toán trước thất bại thì báo lý do để thử lại.
  */
 export function PaymentPanel({ booking }: { booking: Booking }) {
   const navigate = useNavigate()
@@ -63,12 +64,21 @@ export function PaymentPanel({ booking }: { booking: Booking }) {
     refresh,
   )
 
-  const payment = useQuery({
+  // Lần thanh toán gần nhất (404 khi chưa bấm lần nào): để báo kết quả khi quay về từ VNPAY.
+  const lastPayment = useQuery({
     ...paymentQueries.current(booking.id),
-    // POST trả lại đúng yêu cầu cũ nếu đã có (mục 4.3), nên dùng làm queryFn an toàn.
-    queryFn: () => paymentApi.create(booking.id),
     enabled: phase === 'hold',
     retry: false,
+  })
+
+  // Mỗi lần bấm là một lần thanh toán mới với link riêng, rồi chuyển hẳn sang trang của VNPAY.
+  const pay = useMutation({
+    mutationFn: () => paymentApi.create(booking.id),
+    onSuccess: (request) => {
+      if (request.paymentUrl) window.location.assign(request.paymentUrl)
+      else toast.error('Chưa tạo được link thanh toán, vui lòng thử lại.')
+    },
+    onError: (error) => toast.error(errorMessage(error, 'Chưa tạo được link thanh toán.')),
   })
 
   const cancel = useMutation({
@@ -142,7 +152,7 @@ export function PaymentPanel({ booking }: { booking: Booking }) {
         </div>
         <p className="text-sm text-muted-foreground">
           {phase === 'expired'
-            ? 'Chưa nhận được thanh toán trong thời gian giữ chỗ nên khung giờ đã được nhả cho người khác. Nếu bạn đã lỡ chuyển khoản, hãy liên hệ chủ sân để được hoàn tiền.'
+            ? 'Chưa nhận được thanh toán trong thời gian giữ chỗ nên khung giờ đã được nhả cho người khác. Nếu tài khoản của bạn đã bị trừ tiền, hãy liên hệ chủ sân để được hoàn tiền.'
             : 'Khung giờ đã được nhả.'}
         </p>
         {summary}
@@ -159,7 +169,7 @@ export function PaymentPanel({ booking }: { booking: Booking }) {
           <h2 className="text-lg font-semibold">Đã hết 5 phút giữ chỗ</h2>
         </div>
         <p className="text-sm">
-          Không chuyển khoản thêm nữa. Nếu bạn vừa chuyển, hệ thống đang đối soát giao dịch — vui lòng chờ.
+          Không thể thanh toán thêm. Nếu bạn vừa thanh toán xong trên VNPAY, hệ thống đang chờ kết quả — vui lòng chờ.
         </p>
         <p
           className="text-4xl font-semibold tabular"
@@ -181,7 +191,7 @@ export function PaymentPanel({ booking }: { booking: Booking }) {
           open={confirmCancel}
           onOpenChange={setConfirmCancel}
           title="Hủy đơn đang chờ đối soát?"
-          description="Nếu bạn đã chuyển khoản, hãy chờ hết thời gian đối soát thay vì hủy. Hủy bây giờ không phát sinh hoàn tiền tự động."
+          description="Nếu bạn đã thanh toán trên VNPAY, hãy chờ hết thời gian đối soát thay vì hủy. Hủy bây giờ không phát sinh hoàn tiền tự động."
           confirmLabel="Hủy đơn"
           destructive
           pending={cancel.isPending}
@@ -192,75 +202,57 @@ export function PaymentPanel({ booking }: { booking: Booking }) {
   }
 
   // phase === 'hold'
-  const request = payment.data
+  const last = lastPayment.data
   return (
-    <div className="grid gap-6 rounded-md border bg-card p-4 sm:p-6 md:grid-cols-[auto_1fr]">
-      <div className="mx-auto w-full max-w-64 space-y-2 text-center md:mx-0">
-        {payment.isPending ? (
-          <Skeleton className="aspect-square w-full" />
-        ) : request ? (
-          <img
-            src={request.qrImageUrl}
-            alt={`Mã VietQR chuyển ${formatVnd(request.amount)} tới ${request.accountHolder}, nội dung ${request.transferContent}`}
-            className="aspect-square w-full rounded-md border bg-white object-contain p-2"
-          />
-        ) : (
-          <p className="rounded-md border border-dashed p-6 text-sm text-destructive">
-            {errorMessage(payment.error, 'Chưa tạo được mã thanh toán.')}
-          </p>
-        )}
-        <p className="text-xs text-muted-foreground">Quét bằng ứng dụng ngân hàng</p>
-      </div>
-
-      <div className="space-y-4">
-        <div>
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Clock className="size-4" /> Giữ chỗ cho bạn còn
-          </p>
-          <p className="text-5xl font-semibold tracking-[-0.03em] tabular" aria-live="off">
-            {formatCountdown(holdLeft)}
-          </p>
-          <div className="mt-2 h-1.5 overflow-clip rounded-full bg-muted" aria-hidden>
-            <div
-              className="h-full bg-court-green transition-[width] duration-1000 ease-linear"
-              style={{ width: `${(holdLeft / HOLD_SECONDS) * 100}%` }}
-            />
-          </div>
-        </div>
-
-        {request && (
-          <DetailList
-            items={[
-              ['Số tiền', <CopyValue key="amount" value={String(request.amount)} label="số tiền" />],
-              [
-                'Nội dung',
-                <CopyValue key="content" value={request.transferContent} label="nội dung chuyển khoản" />,
-              ],
-              ['Ngân hàng', request.bankName],
-              [
-                'Số tài khoản',
-                <CopyValue key="account" value={request.accountNumber} label="số tài khoản" />,
-              ],
-              ['Chủ tài khoản', request.accountHolder],
-            ]}
-          />
-        )}
-        <p className="text-sm text-muted-foreground">
-          Chuyển đúng <strong className="text-foreground">{formatVnd(booking.invoice.totalAmount)}</strong>{' '}
-          với nội dung <strong className="text-foreground">{booking.bookingCode}</strong>. Chuyển thiếu hoặc
-          sai nội dung sẽ không được ghi nhận.
+    <div className="space-y-5 rounded-md border bg-card p-4 sm:p-6">
+      <div>
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Clock className="size-4" /> Giữ chỗ cho bạn còn
         </p>
-        {summary}
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" onClick={() => setConfirmCancel(true)}>
-            Hủy đơn
-          </Button>
-          <span className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" />
-            Đang chờ xác nhận chuyển khoản…
-          </span>
+        <p className="text-5xl font-semibold tracking-[-0.03em] tabular" aria-live="off">
+          {formatCountdown(holdLeft)}
+        </p>
+        <div className="mt-2 h-1.5 overflow-clip rounded-full bg-muted" aria-hidden>
+          <div
+            className="h-full bg-court-green transition-[width] duration-1000 ease-linear"
+            style={{ width: `${(holdLeft / HOLD_SECONDS) * 100}%` }}
+          />
         </div>
       </div>
+
+      {last?.status === 'FAILED' && (
+        <div role="alert" className="flex gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
+          <p>
+            Lần thanh toán trước chưa thành công: {last.resultMessage ?? 'giao dịch bị từ chối.'} Bạn có thể
+            thanh toán lại trước khi hết giờ giữ chỗ.
+          </p>
+        </div>
+      )}
+      {last?.status === 'PENDING' && (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" />
+          Nếu bạn vừa thanh toán xong trên VNPAY, hệ thống đang chờ kết quả. Chưa thanh toán thì bấm nút bên
+          dưới để mở lại cổng thanh toán.
+        </p>
+      )}
+
+      {summary}
+
+      <div className="space-y-2">
+        <Button size="lg" className="w-full sm:w-auto" disabled={pay.isPending} onClick={() => pay.mutate()}>
+          {pay.isPending ? <Loader2 className="animate-spin" /> : <CreditCard />}
+          Thanh toán {formatVnd(booking.invoice.totalAmount)} qua VNPAY
+        </Button>
+        <p className="text-sm text-muted-foreground">
+          Bạn sẽ được chuyển sang cổng VNPAY để thanh toán bằng thẻ ATM nội địa, Internet Banking, thẻ quốc tế
+          hoặc ví điện tử. Thanh toán xong, VNPAY đưa bạn quay lại trang này.
+        </p>
+      </div>
+
+      <Button variant="outline" onClick={() => setConfirmCancel(true)}>
+        Hủy đơn
+      </Button>
 
       <ConfirmDialog
         open={confirmCancel}

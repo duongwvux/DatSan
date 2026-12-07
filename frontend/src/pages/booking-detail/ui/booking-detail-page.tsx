@@ -100,7 +100,7 @@ export function BookingDetailPage() {
         <div className="flex flex-col gap-3 rounded-md border border-warning/50 bg-warning/10 p-4 sm:flex-row sm:items-center">
           <Clock className="size-5 shrink-0" />
           <p className="flex-1 text-sm">
-            Đơn đang giữ chỗ chờ thanh toán. Hoàn tất chuyển khoản trước khi hết giờ giữ.
+            Đơn đang giữ chỗ chờ thanh toán. Hoàn tất thanh toán trước khi hết giờ giữ.
           </p>
           <Button asChild>
             <Link to={routes.bookingPayment(booking.id)}>Tiếp tục thanh toán</Link>

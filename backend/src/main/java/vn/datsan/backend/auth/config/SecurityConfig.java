@@ -47,8 +47,8 @@ import vn.datsan.backend.common.exception.ErrorResponseWriter;
 @RequiredArgsConstructor
 public class SecurityConfig {
     private static final String AUTH_API = "/api/v1/auth/";
-    /** Webhook SePay (TV3): xác thực bằng API key riêng của SePay, không dùng JWT. */
-    private static final String SEPAY_WEBHOOK = "/api/v1/payments/sepay/webhook";
+    /** IPN và Return URL của VNPAY: xác thực bằng chữ ký của VNPAY, không dùng JWT. */
+    private static final String VNPAY_CALLBACKS = "/api/v1/payments/vnpay/";
 
     private final AuthProperties properties;
     private final SessionJwtAuthenticationConverter jwtAuthenticationConverter;
@@ -87,7 +87,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/auth/**").permitAll()
                 .requestMatchers("/oauth2/**", "/login/oauth2/**").permitAll()
                 .requestMatchers("/actuator/health", "/error").permitAll()
-                .requestMatchers(HttpMethod.POST, SEPAY_WEBHOOK).permitAll()
+                .requestMatchers(HttpMethod.GET, VNPAY_CALLBACKS + "ipn", VNPAY_CALLBACKS + "return").permitAll()
                 // Các module khác thêm API công khai (tìm sân, xem lịch...) tại đây.
                 .anyRequest().authenticated())
             .oauth2ResourceServer(resourceServer -> resourceServer
@@ -173,8 +173,8 @@ public class SecurityConfig {
 
     /**
      * Các endpoint auth công khai không đọc Bearer: access token cũ còn nằm trong bộ
-     * nhớ frontend không được làm hỏng đăng nhập hay refresh. Webhook SePay dùng header
-     * Authorization cho API key của SePay, không phải JWT.
+     * nhớ frontend không được làm hỏng đăng nhập hay refresh. IPN và Return URL của VNPAY
+     * do VNPAY hoặc trình duyệt gọi tới, xác thực bằng chữ ký nên cũng bỏ qua Bearer.
      */
     private static BearerTokenResolver bearerTokenResolver() {
         DefaultBearerTokenResolver delegate = new DefaultBearerTokenResolver();
@@ -182,7 +182,7 @@ public class SecurityConfig {
         return request -> {
             String uri = request.getRequestURI();
 
-            return uri.startsWith(AUTH_API) || uri.equals(SEPAY_WEBHOOK)
+            return uri.startsWith(AUTH_API) || uri.startsWith(VNPAY_CALLBACKS)
                 ? null
                 : delegate.resolve(request);
         };

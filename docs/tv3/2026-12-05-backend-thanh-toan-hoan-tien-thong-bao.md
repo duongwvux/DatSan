@@ -1,5 +1,7 @@
 # Backend thanh toán, hoàn tiền và thông báo
 
+> **Đã thay đổi (06/12/2026):** phần thanh toán SePay/VietQR, các biến `SEPAY_*`, `PAYOUT_*` trong báo cáo này đã được thay bằng VNPAY sandbox. Bảng thanh toán được đổi lại bằng migration `V5_2` (V5 giữ nguyên). Xem [Chuyển thanh toán sang VNPAY](2026-12-06-chuyen-thanh-toan-sang-vnpay.md). Phần hoàn tiền, thông báo, email và tác vụ nền vẫn đúng.
+
 **Ngày:** 05/12/2026 · **Người làm:** TV3 · **Nhánh:** `tv3-feature/payment` (tách từ `feature/tv2-booking-hold`) · **Chức năng:** F30–F35, F40–F42, tác vụ nền A4–A6
 
 ## Tóm tắt

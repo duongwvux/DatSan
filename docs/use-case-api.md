@@ -39,8 +39,8 @@ Hệ thống gồm 21 use case (`UC-01`…`UC-21`) và 11 đặc tả chi tiết
 | Q01 | Xác thực email bằng link, hết hạn 24 giờ, dùng một lần. Tài khoản chưa xác thực email không được tạo đơn | UC-02 chưa quy định cơ chế xác thực |
 | Q02 | Một tài khoản có tập vai trò `MEMBER`, `OWNER`, `ADMIN`. Duyệt hồ sơ chủ sân thì cấp thêm `OWNER`, giữ `MEMBER`. Mỗi chủ sân quản lý tối đa 1 địa điểm. Không có API công khai để tự cấp `ADMIN` | BR-ACC-01, BR-ACC-02 |
 | Q03 | Đăng ký thu: họ tên, giới tính, ngày sinh, địa chỉ liên hệ, email, số điện thoại, mật khẩu. Không thu CCCD khi đăng ký thành viên (CCCD chỉ có trong hồ sơ chủ sân). Email và số điện thoại là duy nhất; mã tài khoản `accountCode` do hệ thống sinh | `mo-ta-du-an.md` bỏ CCCD ở phần đăng ký thành viên; UC-02 còn nhắc CCCD nên cần nhóm xác nhận |
-| Q04 | Chỉ giao dịch chuyển đủ 100% tổng hóa đơn sau ưu đãi, đúng mã đơn, khi đơn còn `HOLD` hoặc `PAYMENT_GRACE` mới chuyển `PAID`. Chuyển thiếu không chuyển trạng thái, không cộng dồn. Giao dịch sai lệch được lưu `REQUIRES_REVIEW` để tra cứu, không làm đổi trạng thái đơn | BR-PAY-05, BR-PAY-09 |
-| Q05 | Dùng thời điểm backend nhận webhook hợp lệ để so với hạn `graceExpiresAt`; vẫn lưu thời điểm giao dịch phía cổng (`gatewayOccurredAt`) để đối chiếu | OPEN-09 |
+| Q04 | Chỉ giao dịch thanh toán đủ 100% tổng hóa đơn sau ưu đãi, khi đơn còn `HOLD` hoặc `PAYMENT_GRACE` mới chuyển `PAID`. Số tiền nằm trong link VNPAY đã ký; kết quả báo sai số tiền bị từ chối. Giao dịch đã trừ tiền nhưng không chuyển `PAID` (trễ hạn, thanh toán trùng) được lưu `REQUIRES_REVIEW` để hoàn tiền, không làm đổi trạng thái đơn | BR-PAY-05, BR-PAY-09 |
+| Q05 | Dùng thời điểm backend nhận kết quả hợp lệ từ cổng (IPN hoặc Return URL) để so với hạn `graceExpiresAt`; vẫn lưu thời điểm giao dịch phía cổng (`gatewayOccurredAt`) để đối chiếu | OPEN-09 |
 | Q06 | Tiền chuyển thẳng vào tài khoản nhận tiền của địa điểm; chủ sân là người hoàn tiền. Mỗi lần hủy có nghĩa vụ hoàn tạo một bản ghi hoàn tiền có hạn `dueAt` (24 giờ nếu thành viên hủy; 12 giờ nếu chủ sân từ chối/hủy hoặc quá hạn duyệt). Quá hạn thì chuyển quản trị viên xử lý trong 48 giờ | BR-PAY-07, BR-REF-01…03, BR-APR-06 |
 | Q07 | Khi thành viên đã đủ 2 đơn `CONFIRMED` trong cùng ngày tạo, API duyệt trả 409 `CONFIRMED_QUOTA_EXCEEDED`. Chủ sân có thể từ chối đơn, hoặc để đơn tự hủy khi tới hạn duyệt. Không tự hoàn tiền chỉ vì hết hạn mức | BR-BKG-05; nguồn chưa có quy trình ngoại lệ |
 | Q08 | Sau `endAt`, hệ thống nhắc chủ sân chốt kết quả một lần; quá `endAt + 24h` thì đơn được đánh dấu `resultOverdue`. Không chuyển quản trị viên, không tự đổi trạng thái, quản trị viên không chốt thay | BR-END-09, OPEN-05 |
@@ -51,7 +51,7 @@ Hệ thống gồm 21 use case (`UC-01`…`UC-21`) và 11 đặc tả chi tiết
 | Q13 | Mã giảm giá gắn vào đơn khi tạo `HOLD`. Đơn bị `CANCELLED` không được trả lại lượt dùng mã; đơn `EXPIRED` (chưa trả tiền) được trả lại lượt | BR-BKG-07; ERD chưa chốt trường hợp hết hạn |
 | Q14 | Chủ sân hủy đơn đặt hộ Guest đã thu tiền: request bắt buộc có số tiền đã hoàn (bằng số đã thu) và thời điểm hoàn; tệp chứng từ tùy chọn. Thiếu dữ liệu thì không cho chuyển `REFUNDED` | Booking State Machine, ràng buộc của T23 |
 | Q15 | Thành viên được nộp hồ sơ chủ sân mới khi không còn hồ sơ nào đang chờ duyệt | UC-04 chưa quy định nộp lại |
-| Q16 | Môi trường demo dùng một tài khoản SePay; các địa điểm demo khai báo tài khoản nhận tiền trỏ về tài khoản đó. API vẫn gắn tài khoản nhận tiền theo từng địa điểm | Webhook SePay gắn với tài khoản ngân hàng đã liên kết |
+| Q16 | Môi trường demo dùng một terminal VNPAY sandbox cho mọi địa điểm; tiền về tài khoản merchant của nền tảng. Tài khoản nhận tiền khai báo theo địa điểm dùng cho việc chuyển tiền cho chủ sân, ngoài phạm vi demo | 06/12: VNPAY sandbox miễn phí, không cần tài khoản ngân hàng thật như SePay |
 | Q17 | Frontend và backend dùng chung origin qua reverse proxy: `/` → frontend; `/api`, `/oauth2`, `/login/oauth2`, `/ws` → backend. Khi phát triển dùng proxy của Vite | Cookie refresh dùng được với `SameSite`, không cần CORS kèm credentials |
 | Q18 | Sau đăng nhập Google, backend đặt cookie refresh rồi chuyển hướng về `/oauth2/callback`; frontend gọi `POST /auth/refresh` để lấy access token | Không đưa token lên URL |
 | Q19 | Kết nối thời gian thực dùng STOMP trên WebSocket thuần tại `/ws`; access token gửi trong header của frame CONNECT | Trình duyệt không gắn được header vào handshake WebSocket |
@@ -88,7 +88,7 @@ Các trạng thái `HOLD`, `PAYMENT_GRACE`, `PAID`, `CONFIRMED` chiếm lịch s
 |---|---|---|---|---|
 | T02 | — → `HOLD` | Thành viên | POST `/bookings` | Tạo đơn và hóa đơn, chiếm lịch |
 | T03 | — → `CONFIRMED` | Chủ sân | POST `/owner/guest-bookings` | Tạo đơn đặt hộ Guest, hóa đơn và thông tin Guest, chiếm lịch |
-| T05, T08 | `HOLD`/`PAYMENT_GRACE` → `PAID` | Cổng thanh toán | POST `/payments/sepay/webhook` | Lưu giao dịch, ghi `paidAt`, `approvalDeadline`; báo chủ sân |
+| T05, T08 | `HOLD`/`PAYMENT_GRACE` → `PAID` | Cổng thanh toán | GET `/payments/vnpay/ipn` hoặc `/payments/vnpay/return` | Lưu giao dịch, ghi `paidAt`, `approvalDeadline`; báo chủ sân |
 | T06 | `HOLD` → `PAYMENT_GRACE` | Hệ thống | Tác vụ A1 | Ẩn mã QR |
 | T09 | `PAYMENT_GRACE` → `EXPIRED` | Hệ thống | Tác vụ A2 | Nhả lịch; trả lại lượt mã giảm giá (Q13) |
 | T07, T10 | `HOLD`/`PAYMENT_GRACE` → `CANCELLED` | Thành viên | POST `/bookings/{id}/cancellations` | Nhả lịch, không phát sinh hoàn tiền |
@@ -125,7 +125,7 @@ Các dữ liệu này được lưu riêng, không gộp vào trạng thái đơ
 | A5 | Đơn `CONFIRMED`, `now ≥ endAt`, chưa chốt | Nhắc chủ sân một lần; quá `endAt + 24h` thì đánh dấu `resultOverdue` (Q08) | 15 phút | TV3 |
 | A6 | Đơn `CONFIRMED` sắp tới giờ chơi | Email nhắc lịch trước 2 giờ, gửi một lần | 5 phút | TV3 |
 
-Tác vụ chỉ cập nhật khi trạng thái hiện tại còn đúng điều kiện, nên chạy lặp vẫn an toàn; nếu tranh chấp với webhook hoặc thao tác người dùng thì chỉ một bên thành công.
+Tác vụ chỉ cập nhật khi trạng thái hiện tại còn đúng điều kiện, nên chạy lặp vẫn an toàn; nếu tranh chấp với kết quả thanh toán hoặc thao tác người dùng thì chỉ một bên thành công.
 
 ## 4. Luồng xử lý chính
 
@@ -151,11 +151,11 @@ Hạn mức 2 đơn `CONFIRMED` không kiểm tra ở bước này; báo giá c�
 
 ### 4.3. Thanh toán (UC-06, B-02, B-11)
 
-1. Khi đơn ở `HOLD`, thành viên gọi `POST /bookings/{id}/payment-requests`; gọi lại sẽ nhận đúng yêu cầu cũ. Khi đơn ở `PAYMENT_GRACE` thì trả 409 `PAYMENT_GRACE_NO_NEW_REQUEST`.
-2. Mã VietQR chứa số tiền bằng tổng hóa đơn, nội dung chuyển khoản là `bookingCode`, tài khoản nhận là tài khoản của địa điểm (Q16).
-3. Khi nhận webhook: xác thực theo tài liệu SePay → lưu giao dịch → khóa đơn → nếu đúng mã đơn, đủ tiền và còn hạn (Q05) thì ghi giao dịch thành công, tiền thực nhận, chuyển `PAID` và tính `approvalDeadline` trong cùng transaction.
+1. Khi đơn ở `HOLD`, thành viên gọi `POST /bookings/{id}/payment-requests`. Mỗi lần gọi là một lần thanh toán mới, có mã giao dịch `vnp_TxnRef` riêng và link VNPAY đã ký (HMAC-SHA512), hết hạn đúng lúc hết 5 phút giữ chỗ. Khi đơn ở `PAYMENT_GRACE` thì trả 409 `PAYMENT_GRACE_NO_NEW_REQUEST`.
+2. Frontend chuyển trình duyệt sang link VNPAY. Thanh toán xong (hoặc hủy), VNPAY gọi IPN `GET /payments/vnpay/ipn` (server-to-server) và đưa trình duyệt về Return URL `GET /payments/vnpay/return`; Return URL chuyển tiếp về trang thanh toán của đơn.
+3. IPN và Return URL xử lý như nhau: kiểm tra chữ ký → khóa yêu cầu thanh toán theo `vnp_TxnRef` → kiểm tra số tiền → nếu thành công và còn hạn (Q05) thì ghi giao dịch thành công, tiền thực nhận, chuyển `PAID` và tính `approvalDeadline` trong cùng transaction. Giao dịch bị hủy hoặc lỗi chỉ đánh dấu lần thanh toán đó thất bại; thành viên thanh toán lại bằng yêu cầu mới.
 4. Sau khi commit: gửi sự kiện cho thành viên, thông báo chủ sân có đơn chờ duyệt.
-5. Giao dịch sai lệch được lưu `REQUIRES_REVIEW`. Webhook gửi lặp không gây tác dụng phụ.
+5. Giao dịch đã trừ tiền nhưng không chuyển `PAID` được lưu `REQUIRES_REVIEW`. Kết quả gửi lặp (VNPAY gọi lại IPN, IPN và Return URL cùng về) không gây tác dụng phụ. IPN trả `RspCode` theo quy định của VNPAY: `00` đã ghi nhận, `01` không có đơn, `02` đã ghi nhận trước đó, `04` sai số tiền, `97` sai chữ ký, `99` lỗi khác.
 
 ### 4.4. Chủ sân xử lý đơn (UC-12, UC-13, B-05…B-08)
 
@@ -228,7 +228,7 @@ Lịch trống là tài nguyên tổng hợp theo ngày, không dùng dạng ph�
 
 - Bắt buộc header `Idempotency-Key` (UUID) cho: tạo đơn thành viên, tạo đơn đặt hộ Guest, chủ sân hủy đơn đặt hộ Guest có hoàn tiền, chủ sân xác nhận đã hoàn tiền. Khóa theo người dùng + route + key, lưu tối thiểu 24 giờ. Đang xử lý trả 409 `REQUEST_IN_PROGRESS`; cùng key nhưng khác nội dung trả 409 `IDEMPOTENCY_KEY_REUSED`.
 - Các hành động chuyển trạng thái khác an toàn khi gửi lại nhờ kiểm tra trạng thái hiện tại; lần gửi thứ hai trả 409 `BOOKING_INVALID_STATE`.
-- Webhook chống ghi trùng theo cặp (nhà cung cấp, mã giao dịch).
+- Kết quả thanh toán chống ghi trùng theo mã giao dịch của yêu cầu (`vnp_TxnRef`) và mã giao dịch của cổng.
 - Kênh thời gian thực:
   - Lịch sân: `/topic/courts/{courtId}/availability/{date}`, chỉ người đã đăng nhập được đăng ký (Q09); nội dung chỉ gồm khoảng giờ và `available`, không lộ người đặt hay thông tin Guest.
   - Đơn và thông báo của thành viên: `/user/queue/bookings`, `/user/queue/notifications`.
@@ -257,7 +257,7 @@ Cột "Đã có" đánh dấu endpoint đã được triển khai trên nhánh `
 | booking | POST `/bookings`; GET `/bookings?group=`; GET `/bookings/{id}` | | Thành viên; chỉ đơn của mình |
 | booking | POST `/bookings/{id}/cancellations` | | Chủ đơn |
 | payment | POST `/bookings/{id}/payment-requests`; GET `/bookings/{id}/payment-requests/current` | | Chủ đơn |
-| payment | POST `/payments/sepay/webhook` | | Xác thực theo nhà cung cấp, không dùng JWT |
+| payment | GET `/payments/vnpay/ipn`; GET `/payments/vnpay/return` | | Xác thực bằng chữ ký HMAC của VNPAY, không dùng JWT |
 | refund | POST `/refunds/{id}/member-confirmations` | | Chủ đơn xác nhận đã nhận tiền |
 | notification | GET `/notifications`; PATCH `/notifications/{id}` | | Người nhận; PATCH chỉ nhận `read: true` |
 | review | POST `/bookings/{id}/reviews`; PATCH `/reviews/{id}` | | Chủ đơn hoặc tác giả (Q12) |
@@ -297,9 +297,9 @@ Bộ lọc `group` trong lịch sử đơn của thành viên:
 ## 7. Quy ước DTO
 
 - Tên request `<Action><Resource>Request`; tên response `<Resource>Response` hoặc `<Resource>SummaryResponse`. Không dùng Entity làm request hoặc response.
-- DTO trả ra ngoài không chứa: hash mật khẩu/token, CCCD, số tài khoản ngân hàng đầy đủ (trừ trong yêu cầu thanh toán của chính đơn đó), giấy tờ, dữ liệu webhook thô.
+- DTO trả ra ngoài không chứa: hash mật khẩu/token, CCCD, số tài khoản ngân hàng đầy đủ, giấy tờ, dữ liệu thô từ cổng thanh toán.
 - Request không nhận `userId`, `ownerId`, `memberId`, `roles`, `status`, `bookingType`, `totalAmount`; backend lấy danh tính từ phiên và tự tính toán.
-- Request chứa field không khai báo trả 400 (trừ webhook).
+- Request chứa field không khai báo trả 400 (trừ IPN và Return URL của cổng thanh toán).
 - Kiểm tra kiểu, độ dài, khoảng giá trị ở DTO; kiểm tra quyền, trạng thái, chống trùng ở service và cơ sở dữ liệu.
 - Giới hạn: họ tên 2–100 ký tự; mật khẩu 8–72 byte UTF-8; lý do hủy/từ chối tối đa 500 ký tự; nội dung đánh giá tối đa 2000; nội dung báo cáo tối đa 5000; email được trim và chuyển chữ thường; số điện thoại chuẩn hóa E.164.
 - Tệp tải lên tối đa 5 MiB; kiểm tra nội dung thực của tệp; giấy tờ, chứng từ và bằng chứng báo cáo là tệp riêng tư, không có URL công khai.
@@ -419,7 +419,7 @@ Mọi API nội bộ trả lỗi dạng JSON với cấu trúc thống nhất; `
 | 500 | INTERNAL_ERROR | Lỗi không lường trước |
 | 503 | SERVICE_UNAVAILABLE | Dịch vụ phụ thuộc tạm thời không hoạt động |
 
-Lỗi đăng nhập không tiết lộ email có tồn tại hay không. Webhook và chuyển hướng OAuth2 có định dạng phản hồi riêng theo nhà cung cấp.
+Lỗi đăng nhập không tiết lộ email có tồn tại hay không. IPN của VNPAY và chuyển hướng OAuth2 có định dạng phản hồi riêng theo nhà cung cấp.
 
 ## 9. Tiêu chí nghiệm thu
 
@@ -429,8 +429,8 @@ Kiểm thử nghiệp vụ dùng các kịch bản AT-UCS-01…40 trong `Use-Cas
 |---|---|
 | Đặt sân | Biên 60/240 phút, bước 30 phút; đặt trước đúng 3 giờ và đúng 30 ngày được chấp nhận, ngoài khoảng bị từ chối |
 | Tranh chấp lịch | 100 request đồng thời vào cùng khung giờ chỉ 1 thành công; khoảng chồng một phần cũng bị chặn; đơn thành viên và đơn đặt hộ Guest dùng chung cơ chế; lịch chặn không đè lên đơn |
-| Thời gian giữ chỗ | Sau 5 phút chuyển `PAYMENT_GRACE` và không tạo được yêu cầu thanh toán mới; webhook trong thời gian chờ vẫn chuyển `PAID`; sau 90 giây chuyển `EXPIRED` |
-| Thanh toán | Chuyển đủ, thiếu, thừa, sai mã; webhook gửi lặp không ghi nhận hai lần |
+| Thời gian giữ chỗ | Sau 5 phút chuyển `PAYMENT_GRACE` và không tạo được yêu cầu thanh toán mới; kết quả thanh toán về trong thời gian chờ vẫn chuyển `PAID`; sau 90 giây chuyển `EXPIRED` |
+| Thanh toán | Thành công; khách hủy rồi thanh toán lại; sai chữ ký, sai số tiền, không có đơn; kết quả gửi lặp (IPN và Return URL) không ghi nhận hai lần |
 | Duyệt đơn | Hai request duyệt đồng thời khi chỉ còn 1 suất hạn mức thì chỉ 1 thành công; quá hạn duyệt tự hủy và tạo hoàn tiền 12 giờ |
 | Hủy và hoàn | Hủy trước đúng 12 giờ được chấp nhận, 11 giờ 59 phút bị từ chối; chỉ chuyển `REFUNDED` khi đủ hai xác nhận; hủy đơn đặt hộ Guest đúng `startAt` bị từ chối; lịch chỉ nhả một lần |
 | Chốt kết quả | Chốt trước `endAt` hoặc sau `endAt + 24h` bị từ chối; đơn đặt hộ Guest không ra `NO_SHOW`; hoa hồng bằng 30% tiền thực nhận |
@@ -447,7 +447,7 @@ Dashboard chủ sân phân biệt tổng hóa đơn, tiền thực nhận, tiề
 
 - **TV1:** OpenAPI tìm kiếm sân, đánh giá, ưu đãi và thông báo; điều chỉnh trang chủ theo Q09.
 - **TV2:** OpenAPI đặt sân (đơn thành viên và đặt hộ Guest) và chuyển trạng thái; tác vụ A1–A3; migration các bảng đơn đặt sân.
-- **TV3:** OpenAPI thanh toán, tiền thực nhận và hoàn tiền; tích hợp webhook SePay; tác vụ A4–A6; thông báo.
+- **TV3:** OpenAPI thanh toán, tiền thực nhận và hoàn tiền; tích hợp VNPAY (IPN, Return URL); tác vụ A4–A6; thông báo.
 - **TV4:** OpenAPI địa điểm, sân con, bảng giá, lịch chặn, danh sách đen, thống kê và quản trị; giao diện chủ sân và quản trị.
 - **TV5:** cập nhật auth/user theo Q02, Q03; API hồ sơ chủ sân, tải tệp và báo cáo; gộp OpenAPI và tổ chức buổi duyệt.
 
@@ -468,7 +468,7 @@ vn/datsan/backend/
 ├── offer/         # TV1: mã giảm giá, thông báo, khuyến mãi
 ├── booking/       # TV2: đơn đặt sân, lịch, duyệt, chốt kết quả, đặt hộ Guest
 ├── realtime/      # TV2: WebSocket
-├── payment/       # TV3: yêu cầu thanh toán, webhook, tiền thực nhận, hoàn tiền
+├── payment/       # TV3: yêu cầu thanh toán VNPAY, IPN/Return URL, tiền thực nhận, hoàn tiền
 ├── notification/  # TV3: email, thông báo trong ứng dụng, nhắc việc
 ├── venue/         # TV4: địa điểm, sân con, giờ mở cửa, bảng giá, lịch chặn, danh sách đen
 ├── stats/         # TV4: thống kê, hoa hồng

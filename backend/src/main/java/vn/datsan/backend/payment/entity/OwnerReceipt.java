@@ -64,7 +64,7 @@ public class OwnerReceipt {
         this.note = note;
     }
 
-    /** Sinh tự động từ giao dịch chuyển khoản thành công của thành viên. */
+    /** Sinh tự động từ giao dịch thanh toán thành công của thành viên. */
     public static OwnerReceipt fromGateway(PaymentTransaction transaction) {
         if (!transaction.isSucceeded()) {
             throw new IllegalArgumentException("Only succeeded transactions create receipts");
@@ -73,7 +73,7 @@ public class OwnerReceipt {
             transaction.getBookingId(),
             transaction.getId(),
             null,
-            ReceiptSource.GATEWAY_TRANSFER,
+            ReceiptSource.GATEWAY_PAYMENT,
             transaction.getAmount(),
             transaction.getReceivedAt(),
             null

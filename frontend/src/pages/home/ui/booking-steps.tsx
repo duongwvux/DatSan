@@ -20,13 +20,13 @@ const STEPS: Step[] = [
   },
   {
     name: 'Giữ chỗ',
-    text: 'Giờ bạn chọn được giữ riêng trong 5 phút, đủ để chuyển khoản. Không lo bị người khác đặt mất.',
+    text: 'Giờ bạn chọn được giữ riêng trong 5 phút, đủ để thanh toán. Không lo bị người khác đặt mất.',
     fill: 'bg-court-green-deep text-white',
     ui: <HoldUi />,
   },
   {
-    name: 'Chuyển khoản',
-    text: 'Quét mã QR bằng app ngân hàng, số tiền và nội dung có sẵn. Tiền vào là hệ thống ghi nhận ngay.',
+    name: 'Thanh toán',
+    text: 'Trả qua cổng VNPAY bằng thẻ ATM, Internet Banking hoặc quét QR, số tiền có sẵn. Thanh toán xong là hệ thống ghi nhận ngay.',
     fill: 'bg-court-green text-white',
     ui: <PayUi />,
   },
@@ -63,7 +63,7 @@ export function BookingSteps() {
             delay={160}
             className="max-w-[46ch] self-end text-[length:var(--step-body)] leading-normal lg:col-span-5 lg:col-start-7"
           >
-            Không phải gọi điện hỏi giờ trống. Chọn giờ, chuyển khoản, chủ sân xác nhận là xong.
+            Không phải gọi điện hỏi giờ trống. Chọn giờ, thanh toán, chủ sân xác nhận là xong.
           </Reveal>
         </div>
 
@@ -246,7 +246,7 @@ function QrDrawing() {
     <svg
       viewBox={`-2 -2 ${size + 4} ${size + 4}`}
       role="img"
-      aria-label="Mã VietQR minh họa"
+      aria-label="Mã QR thanh toán minh họa"
       className="size-32"
     >
       <rect x="-2" y="-2" width={size + 4} height={size + 4} fill="#fff" />

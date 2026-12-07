@@ -13,7 +13,7 @@
 | Backend | Java 21, Spring Boot, Spring Web, Spring Data JPA (Hibernate), Spring Security + JWT, OAuth2 (Google), Spring WebSocket (STOMP), Spring Mail, Flyway, Bean Validation, Bucket4j, springdoc-openapi |
 | Frontend | React + Vite + TypeScript theo Feature-Sliced Design, React Router, TanStack Query, Axios, Tailwind CSS + shadcn/ui, react-hook-form + zod, Zustand, @stomp/stompjs, Leaflet + OpenStreetMap, Recharts, MSW, vite-plugin-pwa |
 | Cơ sở dữ liệu | PostgreSQL |
-| Thanh toán | VietQR + SePay (webhook) |
+| Thanh toán | VNPAY sandbox (IPN + Return URL); ~~VietQR + SePay (webhook)~~ đổi ngày 06/12 |
 | Kiểm thử | JUnit 5, Mockito, Testcontainers, MockMvc, JaCoCo, k6, Playwright |
 | Triển khai | Docker, Docker Compose, GitHub Actions, VPS hoặc Railway |
 
@@ -27,7 +27,7 @@ Mỗi người làm **cả backend lẫn frontend** cho module của mình (chia
 |---|---|---|---|
 | TV1 | Frontend lead + Tìm kiếm & đánh giá | API tìm kiếm, lọc, phân trang; API đánh giá | Khung dự án React, bộ component chung, trang chủ, tìm kiếm, bản đồ, chi tiết sân, PWA |
 | TV2 | Lõi đặt sân | Khung giờ trống, tạo đơn, khóa chỗ, chống trùng, WebSocket, tác vụ hủy đơn quá hạn | Component chọn khung giờ, lịch sử đặt, hủy đơn |
-| TV3 | Thanh toán & thông báo | VietQR, webhook SePay, ghi nhận hoàn tiền, email, thông báo trong app | Màn hình thanh toán QR, kết quả thanh toán, trung tâm thông báo |
+| TV3 | Thanh toán & thông báo | Thanh toán VNPAY (IPN, Return URL), ghi nhận hoàn tiền, email, thông báo trong app | Màn hình thanh toán, kết quả thanh toán, trung tâm thông báo |
 | TV4 | Chủ sân & admin | CRUD cụm sân/sân con, upload ảnh, bảng giá, dịch vụ tính giá, thống kê, admin | Trang quản lý sân, bảng giá, lịch tuần, dashboard, trang admin |
 | TV5 | Trưởng nhóm, Backend lead, DevOps | Khung dự án Spring Boot, xử lý lỗi chung, Spring Security, JWT, OAuth2, rate limit | Đăng nhập/đăng ký, hồ sơ; CI/CD, Docker, deploy, test E2E |
 

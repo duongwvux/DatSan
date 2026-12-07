@@ -77,7 +77,7 @@ public class RefundService {
             throw new IllegalStateException("Use recordGuestRefund for guest booking " + bookingId);
         }
 
-        BigDecimal paid = receipts.sumByBookingAndSource(bookingId, ReceiptSource.GATEWAY_TRANSFER);
+        BigDecimal paid = receipts.sumByBookingAndSource(bookingId, ReceiptSource.GATEWAY_PAYMENT);
 
         if (paid.signum() <= 0) {
             throw new IllegalStateException("Booking " + bookingId + " has no gateway payment to refund");

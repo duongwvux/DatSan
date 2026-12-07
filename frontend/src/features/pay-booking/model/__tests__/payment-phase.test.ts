@@ -4,7 +4,7 @@ const now = new Date('2026-12-01T10:00:00Z').getTime()
 const iso = (offsetSeconds: number) => new Date(now + offsetSeconds * 1000).toISOString()
 
 describe('paymentPhase (HOLD 5 phút → PAYMENT_GRACE 90 giây)', () => {
-  it('HOLD còn hạn → hiện QR', () => {
+  it('HOLD còn hạn → cho thanh toán', () => {
     expect(paymentPhase({ status: 'HOLD', holdExpiresAt: iso(120), graceExpiresAt: iso(210) }, now)).toBe(
       'hold',
     )

@@ -145,7 +145,7 @@ public class MemberBookingService {
         var user = users.findById(member).orElseThrow(() -> new ApiException(UNAUTHORIZED,"INVALID_TOKEN","Tài khoản không tồn tại."));
         if (!user.isActive()) throw new ApiException(FORBIDDEN,"ACCOUNT_LOCKED","Tài khoản đã bị khóa.");
         if (!user.isEmailVerified()) throw new ApiException(FORBIDDEN,"EMAIL_NOT_VERIFIED","Cần xác thực email trước khi đặt sân.");
-        if (!user.getRoles().contains(Role.PLAYER) && !user.getRoles().contains(Role.OWNER))
+        if (!user.getRoles().contains(Role.MEMBER) && !user.getRoles().contains(Role.OWNER))
             throw new ApiException(FORBIDDEN,"ACCESS_DENIED","Tài khoản không có quyền đặt sân.");
     }
 }

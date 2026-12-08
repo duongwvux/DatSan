@@ -73,7 +73,7 @@ try {
             Invoke-Sql postgres 'CREATE DATABASE datsan_loadtest' | Out-Null
             $fixture = Join-Path $directory 'fixture.json'
             $virtual = ($mode -eq 'virtual').ToString().ToLowerInvariant()
-            $arguments = @('-Xms512m', '-Xmx512m', '-cp', ('"' + $classpath + '"'), 'vn.datsan.backend.booking.BookingLoadServer',
+            $arguments = @('-Xms512m', '-Xmx512m', '-Duser.timezone=Asia/Ho_Chi_Minh', '-cp', ('"' + $classpath + '"'), 'vn.datsan.backend.booking.BookingLoadServer',
                 "--server.address=127.0.0.1", "--server.port=$HttpPort",
                 "--spring.datasource.url=jdbc:postgresql://127.0.0.1:$PgPort/datsan_loadtest",
                 '--spring.datasource.username=loadtest', '--spring.datasource.password=',

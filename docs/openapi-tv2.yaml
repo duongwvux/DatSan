@@ -2,12 +2,12 @@ openapi: 3.0.3
 info:
   title: DatSan — API đặt sân của TV2
   version: 1.0.0
-  description: 'Đặc tả các controller TV2 trong mã nguồn ngày 08/12/2026, bao gồm thay đổi lịch sử đặt sân
-    trong workspace.
+  description: 'Đặc tả các controller TV2 trong mã nguồn ngày 08/12/2026, bao gồm lịch sử đặt sân,
+    hủy đơn và dữ liệu đánh giá liên kết.
 
     Mọi URL HTTP dùng tiền tố /api/v1. Access token gửi bằng Authorization: Bearer <token>.
 
-    Tên vai trò Member trong nghiệp vụ hiện được lưu dưới tên PLAYER ở backend. OWNER được dùng chức năng Member
+    Vai trò người chơi là MEMBER. OWNER được dùng chức năng Member
     tại địa điểm của chủ sân khác.
 
     Thời điểm theo RFC 3339 có múi giờ, backend trả UTC. Ngày chơi và giờ mở cửa tính theo Asia/Ho_Chi_Minh.
@@ -78,7 +78,7 @@ paths:
       - Đơn của người chơi
       operationId: quoteMemberBooking
       summary: Báo giá đặt sân
-      description: PLAYER hoặc OWNER đang hoạt động và đã xác thực email. Kiểm tra thời gian, sân, blacklist,
+      description: MEMBER hoặc OWNER đang hoạt động và đã xác thực email. Kiểm tra thời gian, sân, blacklist,
         giá và giảm giá. Trả invoice và quotaWarning. Báo giá không giữ chỗ. 409 BOOKING_SLOT_TAKEN, COURT_UNAVAILABLE
         hoặc DISCOUNT_CODE_INVALID.
       requestBody:
@@ -118,7 +118,7 @@ paths:
       - Đơn của người chơi
       operationId: listMemberBookings
       summary: Lịch sử đặt của người chơi
-      description: PLAYER hoặc OWNER, chỉ MEMBER_BOOKING của chính mình. upcoming gồm HOLD/PAYMENT_GRACE còn
+      description: MEMBER hoặc OWNER, chỉ MEMBER_BOOKING của chính mình. upcoming gồm HOLD/PAYMENT_GRACE còn
         hạn, PAID và CONFIRMED có endAt > now. played gồm COMPLETED, NO_SHOW và CONFIRMED có endAt <= now.
         cancelled gồm CANCELLED, REFUNDED, EXPIRED. Cập nhật hạn giữ chỗ trước khi lọc. upcoming sắp theo startAt
         tăng dần, các nhóm còn lại giảm dần, thêm id để phân trang ổn định.
@@ -202,7 +202,7 @@ paths:
       - Đơn của người chơi
       operationId: createMemberBooking
       summary: Tạo đơn giữ chỗ 5 phút
-      description: PLAYER hoặc OWNER đang hoạt động, đã xác thực email. Tạo HOLD, hóa đơn và lịch sử trong
+      description: MEMBER hoặc OWNER đang hoạt động, đã xác thực email. Tạo HOLD, hóa đơn và lịch sử trong
         một transaction. Kiểm tra lại các điều kiện của BookingRequest. Gửi lại cùng key trả nguyên kết quả
         tạo, có thể khác trạng thái hiện tại của đơn. 409 BOOKING_SLOT_TAKEN, COURT_UNAVAILABLE, DISCOUNT_CODE_INVALID,
         IDEMPOTENCY_KEY_REUSED hoặc REQUEST_IN_PROGRESS.
@@ -285,7 +285,7 @@ paths:
       - Đơn của người chơi
       operationId: getMemberBooking
       summary: Chi tiết đơn của người chơi
-      description: PLAYER hoặc OWNER. Chỉ lấy được MEMBER_BOOKING của chính mình, gồm statusHistory. Đơn của
+      description: MEMBER hoặc OWNER. Chỉ lấy được MEMBER_BOOKING của chính mình, gồm statusHistory. Đơn của
         người khác trả 404. Cập nhật trạng thái giữ chỗ hết hạn trước khi trả dữ liệu.
       responses:
         '200':
@@ -312,7 +312,7 @@ paths:
       - Đơn của người chơi
       operationId: cancelMemberBooking
       summary: Người chơi hủy đơn
-      description: PLAYER hoặc OWNER, chỉ đơn của mình. HOLD/PAYMENT_GRACE còn trong thời gian đối soát được
+      description: MEMBER hoặc OWNER, chỉ đơn của mình. HOLD/PAYMENT_GRACE còn trong thời gian đối soát được
         hủy không hoàn tiền. PAID/CONFIRMED chỉ hủy khi now <= startAt - 12h, mở yêu cầu hoàn 100% thực nhận
         từ gateway với hạn 24h. Ghi CANCELLED, giải phóng lịch, ghi lịch sử và phát sự kiện sau commit. Gọi
         lại đơn đã hủy trả 409 BOOKING_INVALID_STATE. Các mã khác gồm BOOKING_CANCELLATION_WINDOW_CLOSED. Không
@@ -1090,7 +1090,24 @@ components:
         review:
           type: object
           nullable: true
-          description: Backend hiện trả null. Module đánh giá chưa cung cấp dữ liệu trong projection booking.
+          description: Đánh giá của đơn, lấy từ module TV1; null nếu chưa có đánh giá.
+          required: [id, rating, content, createdAt, editableUntil]
+          properties:
+            id:
+              type: string
+              format: uuid
+            rating:
+              type: integer
+              minimum: 1
+              maximum: 5
+            content:
+              type: string
+            createdAt:
+              type: string
+              format: date-time
+            editableUntil:
+              type: string
+              format: date-time
         statusHistory:
           type: array
           items:

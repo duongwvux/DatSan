@@ -1,0 +1,11 @@
+{
+  "raceBookings": 1,
+  "raceHolds": 1,
+  "warmupBookings": 2000,
+  "throughputBookings": 20000,
+  "bookings": 22001,
+  "invoices": 22001,
+  "holdEvents": 22001,
+  "idempotencyRows": 22001,
+  "overlappingActivePairs": 0
+}

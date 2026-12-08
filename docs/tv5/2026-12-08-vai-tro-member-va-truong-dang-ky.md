@@ -16,7 +16,7 @@
   - `Role.PLAYER` → `Role.MEMBER` trong `MemberBookingService`;
   - `'PLAYER'` → `'MEMBER'` trong `BookingIntegrityTest`, `BookingValidationApiTest`, `MemberBookingApiTest`, `OwnerBookingApiTest` (ràng buộc mới không nhận `PLAYER`).
   
-  Ngoài ra, `main` đã có V8 (TV1) và V9 (TV5). Nếu server đã chạy V8/V9 thì Flyway sẽ báo lỗi validate với V6/V7 vì chạy sai thứ tự, nên nhánh này cần đổi số thành V10, V11 trước khi merge.
+  Ngoài ra, `main` đã có V8 (TV1) và V9 (TV5). **Cập nhật sau khi ghép TV2 ngày 08/12:** giữ số V6/V7 để tương thích các DB đã áp dụng migration TV2; cấu hình `spring.flyway.out-of-order=true` cho phép bổ sung V6/V7 vào DB đã chạy V8/V9. Có `BookingMigrationCompatibilityTest` kiểm tra trường hợp này và việc khởi động lại không chạy lại migration đã áp dụng. Không đổi số thành V10/V11.
 - **TV1, TV3:** `SearchFixture` và các test payment, notification đã đổi `'PLAYER'` thành `'MEMBER'` ngay trong nhánh này.
 - **Dữ liệu demo:** `backend/demo/week2-courts.sql` đã đổi sang `MEMBER`.
 

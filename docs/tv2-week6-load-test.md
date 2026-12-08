@@ -2,6 +2,8 @@
 
 Ngày thực hiện: **08/12/2026**, đối chiếu nhiệm vụ TV2 tuần 6 trong [kế hoạch dự án](ke-hoach-do-an-dat-san-java.md). Phạm vi là luồng tạo booking; không nâng cấp database đang chạy của dự án.
 
+Số liệu 3 cặp dưới đây được đo trên JDK 25 trước khi ghép cập nhật Java 21 từ main. Phần cuối tài liệu ghi kết quả kiểm tra sau khi ghép nhánh; không trộn hai môi trường vào cùng phép so sánh.
+
 ## Kết quả
 
 - **Đạt:** 100 request tranh cùng một slot → đúng **1 `201/HOLD`**, **99 `409/BOOKING_SLOT_TAKEN`**. Lặp lại 3 lần ở mỗi chế độ thread, cả 6 lượt đều đạt.
@@ -74,3 +76,13 @@ Lệnh Maven đã chạy từ `backend/` với JDK 25 và biến môi trường 
 - [Số liệu tổng hợp](../backend/load-tests/results/2026-12-08/results.json); cùng thư mục có JSON k6 của warmup/race/throughput và hậu kiểm SQL cho từng lượt. Không lưu JWT trong các tệp báo cáo.
 
 Kết quả phù hợp để nghiệm thu hai yêu cầu tuần 6 của TV2: chống đặt trùng ở mức 100 request cạnh tranh và có so sánh đo được khi bật virtual threads.
+
+## Kiểm tra sau khi ghép main ngày 08/12/2026
+
+Đã ghép `origin/main` tại `de1e40a`, gồm API tìm kiếm/đánh giá của TV1, thay đổi vai trò `MEMBER` của TV5 và cấu hình Java 21. Booking, fixture kiểm thử và OpenAPI đã chuyển sang `MEMBER`; lịch sử/chi tiết booking lấy đánh giá thật từ `ReviewService`.
+
+Giữ nguyên định danh migration V6/V7, bật `spring.flyway.out-of-order=true` để bổ sung chúng vào DB đã có V8/V9. Đây là cơ chế áp dụng phiên bản còn thiếu của [Flyway](https://documentation.red-gate.com/fd/flyway-out-of-order-setting-277579015.html). `BookingMigrationCompatibilityTest` mô phỏng schema main thiếu V6/V7, kiểm tra áp dụng đủ hai migration và khởi động lại không chạy lại chúng.
+
+Sau khi xóa các class đã biên dịch cũ, chạy toàn bộ test trên **Temurin JDK 21.0.13.1**: **167 tests, 0 failures, 0 errors, 0 skipped**, gồm kiểm tra PostgreSQL trên DB riêng. Frontend: **93 tests đạt**, build, oxlint và Steiger thành công; còn cảnh báo có sẵn về kích thước bundle và React Compiler ở form hồ sơ chủ sân.
+
+Chạy thêm **1 cặp k6 trên JDK 21** sau khi ghép: cả platform và virtual đều đạt toàn bộ 36 thresholds của 6 kịch bản. Mỗi chế độ tạo đủ 20.000 booking trong bài throughput; bài race vẫn đúng 1 thành công/99 trùng slot; hậu kiểm DB vẫn đủ 22.001 booking/invoice/event HOLD/idempotency row và không có cặp hoạt động chồng giờ. Thông lượng lượt xác nhận: platform **831,50**, virtual **861,40 booking/giây**. Đây là một cặp kiểm tra tích hợp, không thay thế phép so sánh 3 cặp phía trên. [Số liệu và JSON k6 sau merge](../backend/load-tests/results/2026-12-08-java21-merged/results.json).

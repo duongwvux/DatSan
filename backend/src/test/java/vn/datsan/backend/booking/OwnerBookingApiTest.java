@@ -34,7 +34,7 @@ class OwnerBookingApiTest {
     @BeforeEach void setup() {
         fixture = new PaymentFixture(jdbc);
         place = fixture.place("Owner");
-        member = fixture.user("Player","PLAYER");
+        member = fixture.user("Player","MEMBER");
     }
 
     ResultActions action(UUID id,String route,Object body,UUID key) throws Exception {

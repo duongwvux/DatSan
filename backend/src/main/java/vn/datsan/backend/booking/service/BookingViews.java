@@ -19,6 +19,7 @@ import vn.datsan.backend.common.exception.ResourceNotFoundException;
 import vn.datsan.backend.common.web.*;
 import vn.datsan.backend.payment.dto.RefundResponse;
 import vn.datsan.backend.payment.entity.*;
+import vn.datsan.backend.review.service.ReviewService;
 
 @Service
 @RequiredArgsConstructor
@@ -28,6 +29,7 @@ public class BookingViews {
     private final Clock clock;
     private final EntityManager entityManager;
     private final BookingHoldExpiry expiry;
+    private final ReviewService reviews;
     private static final String MEMBER_SCOPE = " where b.member_account_id=? and b.booking_type='MEMBER_BOOKING'";
     private static final String FROM = """
              from bookings b join courts c on c.id=b.court_id join venues v on v.id=c.venue_id
@@ -151,7 +153,8 @@ public class BookingViews {
             .putPOJO("startAt",time(r,"starts_at")).putPOJO("endAt",time(r,"ends_at"))
             .putPOJO("confirmedAt",time(r,"confirmed_at")).putPOJO("cancelledAt",time(r,"cancelled_at"))
             .put("resultOverdue","CONFIRMED".equals(r.getString("status"))
-                    && clock.instant().isAfter(deadline)).putNull("review");
+                    && clock.instant().isAfter(deadline))
+            .putPOJO("review", reviews.findForBooking(id).orElse(null));
         String snapshot = r.getString("pricing_snapshot");
         var invoice = row.putObject("invoice");
         if (snapshot != null && json.readTree(snapshot) instanceof tools.jackson.databind.node.ObjectNode object)

@@ -34,7 +34,7 @@ class MemberBookingApiTest {
                 insert into users(id,full_name,email,normalized_email,status,created_at,updated_at,email_verified_at)
                 values(?,'Test',?,?,'ACTIVE',now(),now(),now())
                 """,id,email,email);
-        jdbc.update("insert into user_roles values(?,'PLAYER')",id);
+        jdbc.update("insert into user_roles values(?,'MEMBER')",id);
         return id;
     }
 

@@ -4,7 +4,7 @@ Bộ kiểm thử gọi HTTP thật vào `POST /api/v1/bookings`, xác thực JW
 
 ## Chạy trên Windows
 
-Cần JDK 25, PostgreSQL 18 (có `initdb`, `pg_ctl`, `psql`) và [k6](https://grafana.com/docs/k6/latest/set-up/install-k6/). Không cần khởi động PostgreSQL service hoặc cung cấp mật khẩu DB của dự án. Maven cần mạng ở lần đầu để tải dependencies.
+Cần JDK 21, PostgreSQL 18 (có `initdb`, `pg_ctl`, `psql`) và [k6](https://grafana.com/docs/k6/latest/set-up/install-k6/). Không cần khởi động PostgreSQL service hoặc cung cấp mật khẩu DB của dự án. Maven cần mạng ở lần đầu để tải dependencies. Báo cáo gốc được đo trước khi merge thay đổi Java 21 từ main, nên vẫn ghi đúng môi trường JDK 25 của lượt chạy đó.
 
 Từ thư mục gốc repo, sửa đường dẫn cho phù hợp máy:
 
@@ -12,7 +12,7 @@ Từ thư mục gốc repo, sửa đường dẫn cho phù hợp máy:
 ./backend/load-tests/run.ps1 `
   -PgBin 'D:/Program Files/PostgreSQL/18/bin' `
   -K6Path 'C:/tools/k6/k6.exe' `
-  -JavaHome "$env:USERPROFILE/.jdks/openjdk-25.0.2"
+  -JavaHome 'C:/tools/jdk-21'
 ```
 
 Mặc định chạy 3 cặp platform/virtual; cặp thứ hai đảo thứ tự. Dùng `-Repeats 1` để chạy nhanh một cặp. Có thể đổi `-PgPort 55432` và `-HttpPort 18080` nếu cổng đang bận. `-SkipBuild` chỉ dùng khi đã biên dịch đúng phiên bản mã nguồn hiện tại và đã có `backend/target/load-classpath.txt`.

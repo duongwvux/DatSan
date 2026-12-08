@@ -25,7 +25,7 @@ public class MemberBookingController {
     private final BookingViews views;
 
     @GetMapping("/bookings")
-    @PreAuthorize("hasAnyRole('PLAYER','OWNER')")
+    @PreAuthorize("hasAnyRole('MEMBER','OWNER')")
     public PageResponse<JsonNode> list(@AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue="upcoming") String group, @RequestParam(defaultValue="0") int page,
             @RequestParam(defaultValue="20") int size) {
@@ -33,7 +33,7 @@ public class MemberBookingController {
     }
 
     @GetMapping("/bookings/{id}")
-    @PreAuthorize("hasAnyRole('PLAYER','OWNER')")
+    @PreAuthorize("hasAnyRole('MEMBER','OWNER')")
     public JsonNode detail(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         return views.memberDetail(UUID.fromString(jwt.getSubject()), id);
     }
@@ -41,7 +41,7 @@ public class MemberBookingController {
     public record CancellationRequest(String reason) {}
 
     @PostMapping("/bookings/{id}/cancellations")
-    @PreAuthorize("hasAnyRole('PLAYER','OWNER')")
+    @PreAuthorize("hasAnyRole('MEMBER','OWNER')")
     public JsonNode cancel(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
             @RequestBody(required=false) CancellationRequest body) {
         return bookings.cancel(UUID.fromString(jwt.getSubject()), id, body == null ? null : body.reason());

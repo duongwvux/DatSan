@@ -43,14 +43,14 @@ class MemberBookingHistoryApiTest {
     @BeforeEach void setup() {
         fixture = new PaymentFixture(jdbc);
         place = fixture.place("Owner");
-        member = fixture.user("Member", "PLAYER");
+        member = fixture.user("Member", "MEMBER");
     }
 
     @Test void groupsUseEndTimeAndExpiryAndOnlyIncludeTheCurrentMembersBookings() throws Exception {
         var played = fixture.booking(place, member, code(), "CONFIRMED", NOW.minusSeconds(7200), NOW.minusSeconds(3600), NOW);
         var expired = fixture.memberBooking(place, member, code(), "HOLD", NOW.minusSeconds(390));
         var upcoming = fixture.memberBooking(place, member, code(), "HOLD", NOW);
-        var other = fixture.memberBooking(place, fixture.user("Other","PLAYER"), code(), "HOLD", NOW);
+        var other = fixture.memberBooking(place, fixture.user("Other","MEMBER"), code(), "HOLD", NOW);
         mvc.perform(get(BOOKINGS).with(as(member)).param("group","upcoming").param("size","1"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.items[0].id").value(upcoming.toString()));
@@ -61,6 +61,23 @@ class MemberBookingHistoryApiTest {
                 .andExpect(jsonPath("$.items[0].status").value("EXPIRED"));
         mvc.perform(get(BOOKINGS + "/{id}", other).with(as(member))).andExpect(status().isNotFound());
         mvc.perform(post(BOOKINGS + "/{id}/cancellations", other).with(as(member))).andExpect(status().isNotFound());
+    }
+
+    @Test void bookingDetailAndHistoryExposeTheReviewCreatedThroughTv1Api() throws Exception {
+        var id = fixture.booking(place, member, code(), "COMPLETED", NOW.minusSeconds(86400),
+                NOW.minusSeconds(7200), NOW.minusSeconds(3600));
+        mvc.perform(get(BOOKINGS + "/{id}", id).with(as(member)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.review").isEmpty());
+        mvc.perform(post(BOOKINGS + "/{id}/reviews", id).with(as(member))
+                        .contentType("application/json").content("{\"rating\":5,\"content\":\"San rat tot\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(get(BOOKINGS + "/{id}", id).with(as(member)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.review.id").isNotEmpty())
+                .andExpect(jsonPath("$.review.rating").value(5))
+                .andExpect(jsonPath("$.review.content").value("San rat tot"))
+                .andExpect(jsonPath("$.review.editableUntil").value(NOW.plus(Duration.ofDays(7)).toString()));
+        mvc.perform(get(BOOKINGS).with(as(member)).param("group", "played"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].review.rating").value(5));
     }
 
     @Test void cancelDuringGraceRecordsHistoryWithoutARefund() throws Exception {

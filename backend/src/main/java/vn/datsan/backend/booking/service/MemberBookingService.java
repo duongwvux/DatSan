@@ -12,7 +12,11 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import vn.datsan.backend.booking.dto.CreateBookingRequest;
+import vn.datsan.backend.booking.entity.BookingStatus;
+import vn.datsan.backend.booking.repository.BookingSnapshotRepository;
 import vn.datsan.backend.common.exception.*;
+import vn.datsan.backend.payment.entity.RefundReason;
+import vn.datsan.backend.payment.service.RefundService;
 import vn.datsan.backend.user.entity.Role;
 import vn.datsan.backend.user.repository.UserRepository;
 import static org.springframework.http.HttpStatus.*;
@@ -27,6 +31,35 @@ public class MemberBookingService {
     private final UserRepository users;
     private final BookingCheckout checkout;
     private final ApplicationEventPublisher events;
+    private final BookingHoldExpiry expiry;
+    private final BookingSnapshotRepository snapshots;
+    private final BookingStateChanges changes;
+    private final RefundService refunds;
+    private final BookingViews views;
+
+    @Transactional
+    public JsonNode cancel(UUID member, UUID id, String reason) {
+        var owned = jdbc.queryForList("""
+                select id from bookings where id=? and member_account_id=? and booking_type='MEMBER_BOOKING' for update
+                """, UUID.class, id, member);
+        if (owned.isEmpty()) throw new ResourceNotFoundException("Không tìm thấy đơn.");
+
+        Instant now = clock.instant();
+        expiry.refreshMemberBooking(member, id, now);
+        var booking = snapshots.findById(id).orElseThrow();
+        boolean needsRefund = switch (booking.status()) {
+            case HOLD, PAYMENT_GRACE -> false;
+            case PAID, CONFIRMED -> true;
+            default -> throw new ApiException(CONFLICT, "BOOKING_INVALID_STATE", "Trạng thái đơn không cho phép hủy.");
+        };
+        if (needsRefund && now.isAfter(booking.startsAt().minus(Duration.ofHours(12)))) {
+            throw new ApiException(CONFLICT, "BOOKING_CANCELLATION_WINDOW_CLOSED", "Đã quá mốc 12 giờ trước giờ chơi.");
+        }
+        String note = reason == null || reason.isBlank() ? null : reason.strip();
+        changes.cancel(booking, BookingStatus.CANCELLED, member, RefundReason.MEMBER_CANCELLED.name(), note, now);
+        if (needsRefund) refunds.open(id, RefundReason.MEMBER_CANCELLED);
+        return views.memberDetail(member, id);
+    }
 
 
     @Transactional

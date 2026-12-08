@@ -14,7 +14,7 @@ import vn.datsan.backend.booking.dto.OwnerBookingRequests.*;
 import vn.datsan.backend.booking.entity.BookingStatus;
 import vn.datsan.backend.booking.entity.BookingType;
 import vn.datsan.backend.booking.service.OwnerBookingService;
-import vn.datsan.backend.booking.service.OwnerBookingViews;
+import vn.datsan.backend.booking.service.BookingViews;
 import vn.datsan.backend.common.web.PageResponse;
 
 @RestController
@@ -23,7 +23,7 @@ import vn.datsan.backend.common.web.PageResponse;
 @RequiredArgsConstructor
 public class OwnerBookingController {
     private final OwnerBookingService bookings;
-    private final OwnerBookingViews views;
+    private final BookingViews views;
 
     @GetMapping("/bookings")
     public PageResponse<JsonNode> list(@AuthenticationPrincipal Jwt jwt, @RequestParam(required=false) BookingStatus status,

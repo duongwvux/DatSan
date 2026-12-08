@@ -3,14 +3,12 @@ package vn.datsan.backend.booking.service;
 import java.time.*;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import vn.datsan.backend.booking.dto.OwnerBookingRequests.*;
 import vn.datsan.backend.booking.entity.BookingStatus;
-import vn.datsan.backend.booking.event.BookingStatusChanged;
 import vn.datsan.backend.booking.repository.BookingSnapshotRepository;
 import vn.datsan.backend.common.exception.*;
 import vn.datsan.backend.payment.entity.RefundReason;
@@ -26,11 +24,11 @@ public class OwnerBookingService {
     private final Clock clock;
     private final BookingCheckout checkout;
     private final OwnerBookingRequestsStore requests;
-    private final OwnerBookingViews views;
+    private final BookingViews views;
     private final BookingSnapshotRepository snapshots;
     private final OwnerReceiptService receipts;
     private final RefundService refunds;
-    private final ApplicationEventPublisher events;
+    private final BookingStateChanges changes;
 
     public JsonNode createGuest(UUID owner, UUID key, CreateGuest request) {
         if (key == null) throw new ApiException(BAD_REQUEST,"VALIDATION_FAILED","Thiếu Idempotency-Key.");
@@ -55,7 +53,7 @@ public class OwnerBookingService {
             if (request.actualReceived() != null)
                 receipts.setGuestReceivedAmount(id,owner,request.actualReceived(),now);
             var booking = snapshots.findById(id).orElseThrow();
-            record(booking,null,CONFIRMED,owner,"GUEST_CREATED",null,now);
+            changes.record(booking,null,CONFIRMED,owner,"GUEST_CREATED",null,now);
             return views.one(owner,id);
         });
     }
@@ -77,7 +75,7 @@ public class OwnerBookingService {
         if (count >= 2)
             throw new ApiException(CONFLICT,"CONFIRMED_QUOTA_EXCEEDED","Thành viên đã đủ hai đơn xác nhận trong ngày tạo.");
         jdbc.update("update bookings set status='CONFIRMED',confirmed_at=? where id=?",utc(now),id);
-        record(booking,PAID,CONFIRMED,owner,"OWNER_APPROVED",null,now);
+        changes.record(booking,PAID,CONFIRMED,owner,"OWNER_APPROVED",null,now);
         return views.one(owner,id);
     }
 
@@ -112,7 +110,7 @@ public class OwnerBookingService {
                 refunds.recordGuestRefund(id,proof.refundedAmount(),proof.refundedAt(),proof.proofFileId());
                 next = REFUNDED;
             }
-            setCancelled(booking,next,owner,"OWNER_CANCELLED",request.reason(),now);
+            changes.cancel(booking,next,owner,"OWNER_CANCELLED",request.reason(),now);
         }
         return views.one(owner,id);
     }
@@ -125,14 +123,8 @@ public class OwnerBookingService {
     }
 
     private void cancelMember(BookingSnapshot booking, UUID actor, RefundReason reason, String note) {
-        setCancelled(booking,CANCELLED,actor,reason.name(),note,clock.instant());
+        changes.cancel(booking,CANCELLED,actor,reason.name(),note,clock.instant());
         refunds.open(booking.id(),reason);
-    }
-
-    private void setCancelled(BookingSnapshot booking, BookingStatus next, UUID actor, String reason, String note, Instant now) {
-        jdbc.update("update bookings set status=?,cancelled_at=?,cancellation_reason=? where id=?",
-                next.name(),utc(now),note,booking.id());
-        record(booking,booking.status(),next,actor,reason,note,now);
     }
 
     public JsonNode receipt(UUID owner, UUID id, long amount) {
@@ -157,7 +149,7 @@ public class OwnerBookingService {
         }
         jdbc.update("update bookings set status=?,guest_attended=?,result_recorded_at=? where id=?",
                 next.name(),attended,utc(now),id);
-        record(booking,CONFIRMED,next,owner,"RESULT_RECORDED",null,now);
+        changes.record(booking,CONFIRMED,next,owner,"RESULT_RECORDED",null,now);
         return views.one(owner,id);
     }
 
@@ -171,16 +163,6 @@ public class OwnerBookingService {
         if (jdbc.queryForList("select id from bookings where id=? for update",UUID.class,id).isEmpty())
             throw notFound();
         return snapshots.findById(id).orElseThrow(OwnerBookingService::notFound);
-    }
-
-    private void record(BookingSnapshot b, BookingStatus from, BookingStatus to, UUID actor,
-                        String reason, String note, Instant now) {
-        jdbc.update("""
-                insert into booking_status_events(id,booking_id,from_status,to_status,reason_code,note,changed_by_account_id,changed_at)
-                values(?,?,?,?,?,?,?,?)
-                """,UUID.randomUUID(),b.id(),from == null ? null : from.name(),to.name(),reason,note,actor,utc(now));
-        events.publishEvent(new BookingStatusChanged(UUID.randomUUID(),b.id(),b.bookingCode(),b.bookingType(),
-                b.courtId(),b.memberAccountId(),from,to,reason,actor,b.startsAt(),b.endsAt(),now));
     }
 
     private static void requireState(BookingSnapshot b, BookingStatus expected) {

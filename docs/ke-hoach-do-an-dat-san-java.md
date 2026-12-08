@@ -126,7 +126,7 @@ Phạm vi: 21 use case theo `use-case-api.md` mục 1 (bắt buộc G1–G6, nê
 ### Tuần 6 (2/11 – 8/11): Hoàn thiện tính năng
 
 - [ ] **TV1:** PWA bằng vite-plugin-pwa (cài được lên điện thoại), tối ưu giao diện mobile
-- [ ] **TV2:** kiểm thử tải bằng k6: 100 request đồng thời vào cùng một khung giờ, chứng minh chỉ đúng 1 đơn thành công; bật virtual threads (`spring.threads.virtual.enabled=true`) và so sánh thông lượng trước/sau
+- [x] **TV2:** kiểm thử tải bằng k6: 100 request đồng thời vào cùng một khung giờ, chứng minh chỉ đúng 1 đơn thành công; bật virtual threads (`spring.threads.virtual.enabled=true`) và so sánh thông lượng trước/sau. [Báo cáo và bằng chứng chạy ngày 08/12/2026](tv2-week6-load-test.md).
 - [ ] **TV3:** email nhắc lịch bằng Spring Mail (`@Scheduled` quét đơn sắp diễn ra); thông báo trong app khi đơn đổi trạng thái
 - [ ] **TV4:** trang admin: duyệt chủ sân mới, khóa tài khoản, danh sách hoàn tiền. ~~Xử lý khiếu nại~~ _(ngoài phạm vi từ 14/11, xem mục 11 `use-case-api.md`)_
 - [ ] **TV5:** ~~realtime cho ghép kèo~~ _(ngoài phạm vi từ 14/11, xem mục 11 `use-case-api.md`)_; giới hạn tần suất request bằng Bucket4j; rà soát Bean Validation và cấu hình CORS

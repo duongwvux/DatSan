@@ -1,0 +1,1486 @@
+openapi: 3.0.3
+info:
+  title: DatSan — API đặt sân của TV2
+  version: 1.0.0
+  description: 'Đặc tả các controller TV2 trong mã nguồn ngày 08/12/2026, bao gồm thay đổi lịch sử đặt sân
+    trong workspace.
+
+    Mọi URL HTTP dùng tiền tố /api/v1. Access token gửi bằng Authorization: Bearer <token>.
+
+    Tên vai trò Member trong nghiệp vụ hiện được lưu dưới tên PLAYER ở backend. OWNER được dùng chức năng Member
+    tại địa điểm của chủ sân khác.
+
+    Thời điểm theo RFC 3339 có múi giờ, backend trả UTC. Ngày chơi và giờ mở cửa tính theo Asia/Ho_Chi_Minh.
+    Tiền tính bằng VND.
+
+    Khoảng chiếm sân là [startAt, endAt). HOLD, PAYMENT_GRACE, PAID, CONFIRMED chiếm lịch.
+
+    HOLD kéo dài 5 phút rồi PAYMENT_GRACE thêm 90 giây. Tác vụ A1/A2 quét mỗi 15 giây.
+
+    A3 quét mỗi phút, hủy PAID quá approvalDeadline = min(paidAt + 24h, startAt - 2h), mở hoàn tiền hạn 12h.
+
+    API thanh toán, webhook và xác nhận hoàn tiền do TV3 phụ trách. Refund chỉ được mô tả ở đây vì được nhúng
+    trong Booking.
+
+    WebSocket STOMP được mô tả trong extension x-realtime. Đây là thông tin bổ sung ngoài hợp đồng HTTP OpenAPI.'
+servers:
+- url: /api/v1
+  description: API cùng origin với dịch vụ backend.
+security:
+- bearerAuth: []
+tags:
+- name: Lịch sân
+  description: Lịch trống theo sân con và ngày.
+- name: Đơn của người chơi
+  description: Tạo đơn, lịch sử và hủy đơn của tài khoản đang đăng nhập.
+- name: Đơn của chủ sân
+  description: Vai trò OWNER. Chỉ thao tác trên đơn thuộc địa điểm của chính chủ sân.
+paths:
+  /courts/{id}/availability:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      tags:
+      - Lịch sân
+      operationId: getCourtAvailability
+      summary: Xem lịch sân con theo ngày
+      description: Yêu cầu đăng nhập. Trả các ô 30 phút từ 05:00 (hoặc giờ sớm hơn nếu sân mở sớm) tới 00:00
+        ngày kế tiếp. Sân ngoài giờ mở cửa trả CLOSED. Đơn giữ chỗ hết hạn được cập nhật trước khi tính lịch
+        cho ngày mở cửa.
+      parameters:
+      - name: date
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+        example: '2026-12-10'
+      responses:
+        '200':
+          description: Thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourtAvailability'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Unexpected'
+  /booking-quotes:
+    post:
+      tags:
+      - Đơn của người chơi
+      operationId: quoteMemberBooking
+      summary: Báo giá đặt sân
+      description: PLAYER hoặc OWNER đang hoạt động và đã xác thực email. Kiểm tra thời gian, sân, blacklist,
+        giá và giảm giá. Trả invoice và quotaWarning. Báo giá không giữ chỗ. 409 BOOKING_SLOT_TAKEN, COURT_UNAVAILABLE
+        hoặc DISCOUNT_CODE_INVALID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingRequest'
+            example:
+              courtId: 0b6f2c1e-1a0e-4f7e-9d7c-0000000001c0
+              startAt: '2026-12-10T18:00:00+07:00'
+              endAt: '2026-12-10T19:30:00+07:00'
+              discountCode: null
+              note: Đặt sân buổi tối
+      responses:
+        '200':
+          description: Thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingQuote'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Unexpected'
+  /bookings:
+    get:
+      tags:
+      - Đơn của người chơi
+      operationId: listMemberBookings
+      summary: Lịch sử đặt của người chơi
+      description: PLAYER hoặc OWNER, chỉ MEMBER_BOOKING của chính mình. upcoming gồm HOLD/PAYMENT_GRACE còn
+        hạn, PAID và CONFIRMED có endAt > now. played gồm COMPLETED, NO_SHOW và CONFIRMED có endAt <= now.
+        cancelled gồm CANCELLED, REFUNDED, EXPIRED. Cập nhật hạn giữ chỗ trước khi lọc. upcoming sắp theo startAt
+        tăng dần, các nhóm còn lại giảm dần, thêm id để phân trang ổn định.
+      parameters:
+      - name: group
+        in: query
+        schema:
+          type: string
+          enum:
+          - upcoming
+          - played
+          - cancelled
+          default: upcoming
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingPage'
+              examples:
+                withBooking:
+                  summary: Trang có một đơn sắp tới
+                  value:
+                    items:
+                    - id: 12dc340e-1584-426c-bfce-2176299b8f88
+                      bookingCode: DS12DC340E1584426CBFCE2176299B8F88
+                      bookingType: MEMBER_BOOKING
+                      courtId: 0b6f2c1e-1a0e-4f7e-9d7c-0000000001c0
+                      place:
+                        venueId: 0b6f2c1e-1a0e-4f7e-9d7c-000000000001
+                        venueName: Sân cầu lông Thành Công
+                        venueAddress: 12 Nguyễn Chí Thanh, Hà Nội
+                        courtName: Sân 1
+                        sportName: Cầu lông
+                      status: HOLD
+                      startAt: '2026-12-10T11:00:00Z'
+                      endAt: '2026-12-10T12:30:00Z'
+                      invoice:
+                        subtotalAmount: 180000
+                        discountAmount: 0
+                        totalAmount: 180000
+                        currency: VND
+                        discountCode: null
+                      note: Đặt sân buổi tối
+                      createdAt: '2026-12-08T02:00:00Z'
+                      holdExpiresAt: '2026-12-08T02:05:00Z'
+                      graceExpiresAt: '2026-12-08T02:06:30Z'
+                      paidAt: null
+                      approvalDeadline: null
+                      confirmedAt: null
+                      cancelledAt: null
+                      cancelReason: null
+                      resultOverdue: false
+                      refund: null
+                      review: null
+                    page: 0
+                    size: 20
+                    totalElements: 1
+                    totalPages: 1
+                empty:
+                  summary: Lịch đặt trống
+                  value:
+                    items: []
+                    page: 0
+                    size: 20
+                    totalElements: 0
+                    totalPages: 0
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/Unexpected'
+    post:
+      tags:
+      - Đơn của người chơi
+      operationId: createMemberBooking
+      summary: Tạo đơn giữ chỗ 5 phút
+      description: PLAYER hoặc OWNER đang hoạt động, đã xác thực email. Tạo HOLD, hóa đơn và lịch sử trong
+        một transaction. Kiểm tra lại các điều kiện của BookingRequest. Gửi lại cùng key trả nguyên kết quả
+        tạo, có thể khác trạng thái hiện tại của đơn. 409 BOOKING_SLOT_TAKEN, COURT_UNAVAILABLE, DISCOUNT_CODE_INVALID,
+        IDEMPOTENCY_KEY_REUSED hoặc REQUEST_IN_PROGRESS.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingRequest'
+            example:
+              courtId: 0b6f2c1e-1a0e-4f7e-9d7c-0000000001c0
+              startAt: '2026-12-10T18:00:00+07:00'
+              endAt: '2026-12-10T19:30:00+07:00'
+              discountCode: null
+              note: Đặt sân buổi tối
+      responses:
+        '201':
+          description: Đã tạo đơn.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+              example:
+                id: 12dc340e-1584-426c-bfce-2176299b8f88
+                bookingCode: DS12DC340E1584426CBFCE2176299B8F88
+                bookingType: MEMBER_BOOKING
+                courtId: 0b6f2c1e-1a0e-4f7e-9d7c-0000000001c0
+                place:
+                  venueId: 0b6f2c1e-1a0e-4f7e-9d7c-000000000001
+                  venueName: Sân cầu lông Thành Công
+                  venueAddress: 12 Nguyễn Chí Thanh, Hà Nội
+                  courtName: Sân 1
+                  sportName: Cầu lông
+                status: HOLD
+                startAt: '2026-12-10T11:00:00Z'
+                endAt: '2026-12-10T12:30:00Z'
+                invoice:
+                  subtotalAmount: 180000
+                  discountAmount: 0
+                  totalAmount: 180000
+                  currency: VND
+                  discountCode: null
+                note: Đặt sân buổi tối
+                createdAt: '2026-12-08T02:00:00Z'
+                holdExpiresAt: '2026-12-08T02:05:00Z'
+                graceExpiresAt: '2026-12-08T02:06:30Z'
+                paidAt: null
+                approvalDeadline: null
+                confirmedAt: null
+                cancelledAt: null
+                cancelReason: null
+                resultOverdue: false
+                refund: null
+                review: null
+          headers:
+            Location:
+              description: Đường dẫn chi tiết đơn vừa tạo.
+              schema:
+                type: string
+              example: /api/v1/bookings/12dc340e-1584-426c-bfce-2176299b8f88
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Unexpected'
+  /bookings/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    get:
+      tags:
+      - Đơn của người chơi
+      operationId: getMemberBooking
+      summary: Chi tiết đơn của người chơi
+      description: PLAYER hoặc OWNER. Chỉ lấy được MEMBER_BOOKING của chính mình, gồm statusHistory. Đơn của
+        người khác trả 404. Cập nhật trạng thái giữ chỗ hết hạn trước khi trả dữ liệu.
+      responses:
+        '200':
+          description: Thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Unexpected'
+  /bookings/{id}/cancellations:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    post:
+      tags:
+      - Đơn của người chơi
+      operationId: cancelMemberBooking
+      summary: Người chơi hủy đơn
+      description: PLAYER hoặc OWNER, chỉ đơn của mình. HOLD/PAYMENT_GRACE còn trong thời gian đối soát được
+        hủy không hoàn tiền. PAID/CONFIRMED chỉ hủy khi now <= startAt - 12h, mở yêu cầu hoàn 100% thực nhận
+        từ gateway với hạn 24h. Ghi CANCELLED, giải phóng lịch, ghi lịch sử và phát sự kiện sau commit. Gọi
+        lại đơn đã hủy trả 409 BOOKING_INVALID_STATE. Các mã khác gồm BOOKING_CANCELLATION_WINDOW_CLOSED. Không
+        yêu cầu Idempotency-Key.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemberCancellationRequest'
+            example:
+              reason: Bận việc đột xuất
+      responses:
+        '200':
+          description: Thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Unexpected'
+  /owner/bookings:
+    get:
+      tags:
+      - Đơn của chủ sân
+      operationId: listOwnerBookings
+      summary: Danh sách đơn tại sân của chủ sân
+      description: Lọc trên ngày bắt đầu chơi theo Asia/Ho_Chi_Minh. from gồm đầu ngày, to gồm hết ngày. Sắp
+        đơn PAID trước, sau đó startAt giảm dần và id.
+      parameters:
+      - name: status
+        in: query
+        schema:
+          $ref: '#/components/schemas/BookingStatus'
+      - name: type
+        in: query
+        schema:
+          $ref: '#/components/schemas/BookingType'
+      - name: from
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        schema:
+          type: string
+          format: date
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerBookingPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/Unexpected'
+  /owner/guest-bookings:
+    post:
+      tags:
+      - Đơn của chủ sân
+      operationId: createGuestBooking
+      summary: Chủ sân đặt hộ Guest
+      description: Chỉ sân thuộc chủ sân hiện tại. Áp dụng cửa sổ 3h–30 ngày, 1–4 giờ, bước 30 phút và giờ
+        mở cửa như BookingRequest. Bắt buộc thông tin Guest, tạo trực tiếp CONFIRMED kèm hóa đơn. Bỏ qua HOLD
+        và PAID, không tính hạn mức Member. actualReceived mặc định 0. 409 BOOKING_SLOT_TAKEN, COURT_UNAVAILABLE,
+        DISCOUNT_CODE_INVALID, IDEMPOTENCY_KEY_REUSED hoặc REQUEST_IN_PROGRESS.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGuestBookingRequest'
+            example:
+              courtId: 0b6f2c1e-1a0e-4f7e-9d7c-0000000001c0
+              startAt: '2026-12-10T18:00:00+07:00'
+              endAt: '2026-12-10T19:30:00+07:00'
+              discountCode: null
+              note: Đặt sân buổi tối
+              guest:
+                fullName: Nguyễn Văn An
+                dateOfBirth: '1995-01-01'
+                phone: 0901234567
+              actualReceived: 0
+      responses:
+        '201':
+          description: Đã tạo đơn.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerBooking'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Unexpected'
+  /owner/bookings/{id}/approvals:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    post:
+      tags:
+      - Đơn của chủ sân
+      operationId: approveOwnerBooking
+      summary: Duyệt đơn đã thanh toán
+      description: Chỉ PAID và now < approvalDeadline. Số MEMBER_BOOKING đang CONFIRMED của người chơi trong
+        cùng ngày tạo phải nhỏ hơn 2. Khóa dữ liệu để kiểm tra hạn mức khi duyệt đồng thời. Chuyển CONFIRMED.
+        409 BOOKING_INVALID_STATE, APPROVAL_DEADLINE_PASSED, CONFIRMED_QUOTA_EXCEEDED.
+      responses:
+        '200':
+          description: Thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerBooking'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Unexpected'
+  /owner/bookings/{id}/rejections:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    post:
+      tags:
+      - Đơn của chủ sân
+      operationId: rejectOwnerBooking
+      summary: Từ chối đơn đã thanh toán
+      description: Chỉ PAID, bắt buộc lý do. Chuyển CANCELLED, nhả sân và mở yêu cầu hoàn 100% thực nhận với
+        hạn 12h. 409 BOOKING_INVALID_STATE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerBooking'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Unexpected'
+  /owner/bookings/{id}/cancellations:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    post:
+      tags:
+      - Đơn của chủ sân
+      operationId: cancelOwnerBooking
+      summary: Chủ sân hủy đơn đã xác nhận
+      description: Chỉ CONFIRMED. Với Member, chuyển CANCELLED và mở hoàn 100% hạn 12h. Với Guest, yêu cầu
+        now < startAt. Guest chưa thu tiền chuyển CANCELLED, Guest đã thu tiền bắt buộc refund và Idempotency-Key,
+        chuyển thẳng REFUNDED sau khi ghi nhận đã hoàn đủ số đã thu. 409 BOOKING_INVALID_STATE, GUEST_BOOKING_ALREADY_STARTED,
+        REFUND_AMOUNT_MISMATCH, IDEMPOTENCY_KEY_REUSED, REQUEST_IN_PROGRESS.
+      parameters:
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnerCancellationRequest'
+      responses:
+        '200':
+          description: Thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerBooking'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Unexpected'
+  /owner/bookings/{id}/results:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    post:
+      tags:
+      - Đơn của chủ sân
+      operationId: recordBookingResult
+      summary: Chốt kết quả buổi chơi
+      description: Chỉ CONFIRMED trong khoảng endAt <= now <= endAt + 24h. Member ATTENDED chuyển COMPLETED,
+        ABSENT chuyển NO_SHOW. Guest luôn chuyển COMPLETED, kể cả vắng. actualReceived chỉ được cung cấp cho
+        Guest. 409 BOOKING_INVALID_STATE, RESULT_WINDOW_CLOSED. Dùng actualReceived với Member trả 400 VALIDATION_FAILED.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingResultRequest'
+      responses:
+        '200':
+          description: Thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerBooking'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Unexpected'
+  /owner/bookings/{id}/receipt:
+    parameters:
+    - $ref: '#/components/parameters/Id'
+    put:
+      tags:
+      - Đơn của chủ sân
+      operationId: setGuestBookingReceipt
+      summary: Cập nhật tiền thực nhận của Guest
+      description: Chỉ OWNER_GUEST_BOOKING ở CONFIRMED. Ghi đè tổng tiền thực nhận do chủ sân khai báo, giá
+        trị 0 xóa khoản thu đã khai báo. 409 BOOKING_INVALID_STATE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceiptRequest'
+            example:
+              actualReceived: 120000
+      responses:
+        '200':
+          description: Thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerBooking'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Unexpected'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: UUID tài nguyên trong đường dẫn.
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    Size:
+      name: size
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: UUID mới cho mỗi thao tác tạo đơn. Gửi lại cùng key và cùng nội dung trả kết quả gốc. Cùng
+        key khác nội dung trả 409 IDEMPOTENCY_KEY_REUSED. Request đang xử lý có thể trả 409 REQUEST_IN_PROGRESS.
+    OptionalIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        format: uuid
+      description: Bắt buộc khi chủ sân hủy Guest đã thu tiền. Cùng key và body phát lại kết quả gốc. Khác
+        body trả IDEMPOTENCY_KEY_REUSED, request đang xử lý trả REQUEST_IN_PROGRESS.
+  schemas:
+    BookingStatus:
+      type: string
+      enum:
+      - HOLD
+      - PAYMENT_GRACE
+      - PAID
+      - CONFIRMED
+      - EXPIRED
+      - CANCELLED
+      - REFUNDED
+      - NO_SHOW
+      - COMPLETED
+      description: REGISTER là bước nhập form, không lưu vào cơ sở dữ liệu.
+    BookingType:
+      type: string
+      enum:
+      - MEMBER_BOOKING
+      - OWNER_GUEST_BOOKING
+    CourtAvailability:
+      type: object
+      required:
+      - courtId
+      - date
+      - slotMinutes
+      - slots
+      properties:
+        courtId:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        slotMinutes:
+          type: integer
+          enum:
+          - 30
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvailabilitySlot'
+    AvailabilitySlot:
+      type: object
+      required:
+      - startAt
+      - endAt
+      - status
+      properties:
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - AVAILABLE
+          - HELD
+          - BOOKED
+          - BLOCKED
+          - CLOSED
+          description: HELD ứng với HOLD/PAYMENT_GRACE, BOOKED ứng với PAID/CONFIRMED. CLOSED ở ngoài giờ mở
+            cửa. Ô quá khứ không có enum PAST, frontend tự xét thời gian.
+    BookingRequest:
+      type: object
+      required:
+      - courtId
+      - startAt
+      - endAt
+      properties:
+        courtId:
+          type: string
+          format: uuid
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        discountCode:
+          type: string
+          nullable: true
+          maxLength: 60
+        note:
+          type: string
+          nullable: true
+      description: Áp dụng cho báo giá và tạo đơn. Giờ bắt đầu trong [now+3h, now+30 ngày], thời lượng 1–4
+        giờ, đầu và cuối căn theo 30 phút. Phải cùng ngày địa phương, trong giờ mở cửa, không chồng khoảng
+        chặn hoặc đơn đang chiếm sân. Mã giảm giá được kiểm tra lại khi tạo đơn.
+    InvoiceLine:
+      type: object
+      required:
+      - startAt
+      - endAt
+      - label
+      - pricePerHour
+      - amount
+      properties:
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        label:
+          type: string
+        pricePerHour:
+          type: number
+          minimum: 0
+          description: Số tiền VND.
+        amount:
+          type: number
+          minimum: 0
+          description: Số tiền VND.
+    Invoice:
+      type: object
+      required:
+      - subtotalAmount
+      - discountAmount
+      - totalAmount
+      - currency
+      - discountCode
+      properties:
+        subtotalAmount:
+          type: number
+          minimum: 0
+          description: Số tiền VND.
+        discountAmount:
+          type: number
+          minimum: 0
+          description: Số tiền VND.
+        totalAmount:
+          type: number
+          minimum: 0
+          description: Số tiền VND.
+        currency:
+          type: string
+          enum:
+          - VND
+        discountCode:
+          type: string
+          nullable: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceLine'
+    BookingQuote:
+      type: object
+      required:
+      - courtId
+      - startAt
+      - endAt
+      - invoice
+      - quotaWarning
+      properties:
+        courtId:
+          type: string
+          format: uuid
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        invoice:
+          $ref: '#/components/schemas/Invoice'
+        quotaWarning:
+          type: boolean
+          description: true nếu hiện có ít nhất hai đơn CONFIRMED cùng ngày tạo. Cảnh báo không chặn bước tạo
+            HOLD.
+    BookingPlace:
+      type: object
+      required:
+      - venueId
+      - venueName
+      - venueAddress
+      - courtName
+      - sportName
+      properties:
+        venueId:
+          type: string
+          format: uuid
+        venueName:
+          type: string
+        venueAddress:
+          type: string
+        courtName:
+          type: string
+        sportName:
+          type: string
+          nullable: true
+          description: Có thể null với dữ liệu cũ thiếu môn thể thao.
+    BookingStatusEvent:
+      type: object
+      required:
+      - status
+      - occurredAt
+      - note
+      properties:
+        status:
+          $ref: '#/components/schemas/BookingStatus'
+        occurredAt:
+          type: string
+          format: date-time
+        note:
+          type: string
+          nullable: true
+    Refund:
+      type: object
+      required:
+      - id
+      - bookingId
+      - reason
+      - amountDue
+      - status
+      - dueAt
+      - ownerConfirmedAt
+      - memberConfirmedAt
+      - escalatedAt
+      - refundedAmount
+      - refundedAt
+      - transferReference
+      properties:
+        id:
+          type: string
+          format: uuid
+        bookingId:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          enum:
+          - MEMBER_CANCELLED
+          - OWNER_REJECTED
+          - OWNER_CANCELLED
+          - APPROVAL_TIMEOUT
+        amountDue:
+          type: integer
+          format: int64
+          minimum: 0
+        status:
+          type: string
+          enum:
+          - PENDING
+          - OWNER_CONFIRMED
+          - COMPLETED
+        dueAt:
+          type: string
+          format: date-time
+          nullable: true
+        ownerConfirmedAt:
+          type: string
+          format: date-time
+          nullable: true
+        memberConfirmedAt:
+          type: string
+          format: date-time
+          nullable: true
+        escalatedAt:
+          type: string
+          format: date-time
+          nullable: true
+        refundedAmount:
+          type: integer
+          format: int64
+          minimum: 0
+          nullable: true
+        refundedAt:
+          type: string
+          format: date-time
+          nullable: true
+        transferReference:
+          type: string
+          nullable: true
+    Booking:
+      type: object
+      required:
+      - id
+      - bookingCode
+      - bookingType
+      - courtId
+      - place
+      - status
+      - startAt
+      - endAt
+      - invoice
+      - note
+      - createdAt
+      - holdExpiresAt
+      - graceExpiresAt
+      - paidAt
+      - approvalDeadline
+      - confirmedAt
+      - cancelledAt
+      - cancelReason
+      - resultOverdue
+      - refund
+      - review
+      properties:
+        id:
+          type: string
+          format: uuid
+        bookingCode:
+          type: string
+        bookingType:
+          $ref: '#/components/schemas/BookingType'
+        courtId:
+          type: string
+          format: uuid
+        place:
+          $ref: '#/components/schemas/BookingPlace'
+        status:
+          $ref: '#/components/schemas/BookingStatus'
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        invoice:
+          $ref: '#/components/schemas/Invoice'
+        note:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        holdExpiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        graceExpiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        paidAt:
+          type: string
+          format: date-time
+          nullable: true
+        approvalDeadline:
+          type: string
+          format: date-time
+          nullable: true
+        confirmedAt:
+          type: string
+          format: date-time
+          nullable: true
+        cancelledAt:
+          type: string
+          format: date-time
+          nullable: true
+        cancelReason:
+          type: string
+          nullable: true
+        resultOverdue:
+          type: boolean
+          description: true khi còn CONFIRMED và now > endAt + 24h.
+        refund:
+          type: object
+          required:
+          - id
+          - bookingId
+          - reason
+          - amountDue
+          - status
+          - dueAt
+          - ownerConfirmedAt
+          - memberConfirmedAt
+          - escalatedAt
+          - refundedAmount
+          - refundedAt
+          - transferReference
+          properties:
+            id:
+              type: string
+              format: uuid
+            bookingId:
+              type: string
+              format: uuid
+            reason:
+              type: string
+              enum:
+              - MEMBER_CANCELLED
+              - OWNER_REJECTED
+              - OWNER_CANCELLED
+              - APPROVAL_TIMEOUT
+            amountDue:
+              type: integer
+              format: int64
+              minimum: 0
+            status:
+              type: string
+              enum:
+              - PENDING
+              - OWNER_CONFIRMED
+              - COMPLETED
+            dueAt:
+              type: string
+              format: date-time
+              nullable: true
+            ownerConfirmedAt:
+              type: string
+              format: date-time
+              nullable: true
+            memberConfirmedAt:
+              type: string
+              format: date-time
+              nullable: true
+            escalatedAt:
+              type: string
+              format: date-time
+              nullable: true
+            refundedAmount:
+              type: integer
+              format: int64
+              minimum: 0
+              nullable: true
+            refundedAt:
+              type: string
+              format: date-time
+              nullable: true
+            transferReference:
+              type: string
+              nullable: true
+          nullable: true
+        review:
+          type: object
+          nullable: true
+          description: Backend hiện trả null. Module đánh giá chưa cung cấp dữ liệu trong projection booking.
+        statusHistory:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookingStatusEvent'
+          description: Có ở API chi tiết và kết quả hủy của Member, theo changedAt tăng dần.
+    Guest:
+      type: object
+      required:
+      - fullName
+      - dateOfBirth
+      - phone
+      properties:
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 150
+          description: Không được chỉ có khoảng trắng.
+        dateOfBirth:
+          type: string
+          format: date
+          description: Không sau ngày hiện tại.
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 25
+          description: Không được chỉ có khoảng trắng.
+    MemberSummary:
+      type: object
+      required:
+      - fullName
+      - accountCode
+      - phone
+      properties:
+        fullName:
+          type: string
+        accountCode:
+          type: string
+          nullable: true
+          description: Backend hiện trả null.
+        phone:
+          type: string
+          nullable: true
+    OwnerBooking:
+      allOf:
+      - $ref: '#/components/schemas/Booking'
+      - type: object
+        required:
+        - member
+        - guest
+        - actualReceived
+        - resultDeadline
+        properties:
+          member:
+            type: object
+            required:
+            - fullName
+            - accountCode
+            - phone
+            properties:
+              fullName:
+                type: string
+              accountCode:
+                type: string
+                nullable: true
+                description: Backend hiện trả null.
+              phone:
+                type: string
+                nullable: true
+            nullable: true
+          guest:
+            type: object
+            required:
+            - fullName
+            - dateOfBirth
+            - phone
+            properties:
+              fullName:
+                type: string
+                minLength: 1
+                maxLength: 150
+                description: Không được chỉ có khoảng trắng.
+              dateOfBirth:
+                type: string
+                format: date
+                description: Không sau ngày hiện tại.
+              phone:
+                type: string
+                minLength: 1
+                maxLength: 25
+                description: Không được chỉ có khoảng trắng.
+            nullable: true
+          actualReceived:
+            type: integer
+            format: int64
+            minimum: 0
+          resultDeadline:
+            type: string
+            format: date-time
+            description: endAt + 24h.
+      description: member có giá trị với MEMBER_BOOKING, guest có giá trị với OWNER_GUEST_BOOKING. Trường còn
+        lại là null.
+    CreateGuestBookingRequest:
+      allOf:
+      - $ref: '#/components/schemas/BookingRequest'
+      - type: object
+        required:
+        - guest
+        properties:
+          guest:
+            $ref: '#/components/schemas/Guest'
+          actualReceived:
+            type: integer
+            format: int64
+            minimum: 0
+            nullable: true
+            default: 0
+            description: Số tiền đã thu do chủ sân khai báo. Bỏ qua hoặc null được hiểu là chưa thu.
+    MemberCancellationRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          nullable: true
+      description: Có thể bỏ body hoặc lý do. Chuỗi trắng được chuẩn hóa thành null.
+    ReasonRequest:
+      type: object
+      required:
+      - reason
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          description: Lý do bắt buộc, không được chỉ có khoảng trắng.
+    RefundProof:
+      type: object
+      required:
+      - refundedAmount
+      - refundedAt
+      properties:
+        refundedAmount:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Phải bằng tổng tiền thực thu của đơn Guest.
+        refundedAt:
+          type: string
+          format: date-time
+          description: Thời điểm đã hoàn. Cho phép lệch tối đa 5 phút về tương lai.
+        proofFileId:
+          type: string
+          format: uuid
+          nullable: true
+    OwnerCancellationRequest:
+      allOf:
+      - $ref: '#/components/schemas/ReasonRequest'
+      - type: object
+        properties:
+          refund:
+            type: object
+            required:
+            - refundedAmount
+            - refundedAt
+            properties:
+              refundedAmount:
+                type: integer
+                format: int64
+                minimum: 1
+                description: Phải bằng tổng tiền thực thu của đơn Guest.
+              refundedAt:
+                type: string
+                format: date-time
+                description: Thời điểm đã hoàn. Cho phép lệch tối đa 5 phút về tương lai.
+              proofFileId:
+                type: string
+                format: uuid
+                nullable: true
+            nullable: true
+    BookingResultRequest:
+      type: object
+      required:
+      - attendance
+      properties:
+        attendance:
+          type: string
+          enum:
+          - ATTENDED
+          - ABSENT
+        actualReceived:
+          type: integer
+          format: int64
+          minimum: 0
+          nullable: true
+          description: Chỉ dùng cho Guest. Nếu cung cấp thì ghi đè số tiền thực thu.
+    ReceiptRequest:
+      type: object
+      required:
+      - actualReceived
+      properties:
+        actualReceived:
+          type: integer
+          format: int64
+          minimum: 0
+    PageMetadata:
+      type: object
+      required:
+      - page
+      - size
+      - totalElements
+      - totalPages
+      properties:
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          format: int64
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+    BookingPage:
+      allOf:
+      - $ref: '#/components/schemas/PageMetadata'
+      - type: object
+        required:
+        - items
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/Booking'
+    OwnerBookingPage:
+      allOf:
+      - $ref: '#/components/schemas/PageMetadata'
+      - type: object
+        required:
+        - items
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/OwnerBooking'
+    FieldError:
+      type: object
+      required:
+      - field
+      - code
+      - message
+      properties:
+        field:
+          type: string
+        code:
+          type: string
+        message:
+          type: string
+    Error:
+      type: object
+      required:
+      - code
+      - message
+      - timestamp
+      - path
+      - traceId
+      - errors
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        path:
+          type: string
+        traceId:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+    CourtAvailabilityChanged:
+      type: object
+      required:
+      - eventId
+      - courtId
+      - startAt
+      - endAt
+      - available
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        courtId:
+          type: string
+          format: uuid
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        available:
+          type: boolean
+    BookingChanged:
+      type: object
+      required:
+      - eventId
+      - bookingId
+      - status
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        bookingId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/BookingStatus'
+  responses:
+    BadRequest:
+      description: Sai JSON, thiếu trường/header hoặc dữ liệu không hợp lệ. code gồm INVALID_JSON, INVALID_QUERY_PARAMETER,
+        VALIDATION_FAILED. Với lỗi nghiệp vụ đầu vào, errors[].code có thể là INVALID_DURATION, BOOKING_WINDOW_INVALID,
+        OUTSIDE_OPENING_HOURS, INVALID_DATE.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: VALIDATION_FAILED
+            message: Dữ liệu gửi lên không hợp lệ
+            timestamp: '2026-12-08T02:00:00Z'
+            path: /api/v1/bookings
+            traceId: f02c3f44db714cb69f1ac89009e19a2f
+            errors:
+            - field: startAt
+              code: BOOKING_WINDOW_INVALID
+              message: Cần đặt trước từ 3 giờ đến 30 ngày.
+    Unauthorized:
+      description: Thiếu access token, token hết hạn hoặc phiên không hợp lệ.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Không có quyền hoặc tài khoản không đủ điều kiện. code có thể là ACCESS_DENIED, ACCOUNT_LOCKED,
+        EMAIL_NOT_VERIFIED, MEMBER_BLACKLISTED.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: RESOURCE_NOT_FOUND. Tài nguyên không tồn tại hoặc không thuộc quyền truy cập của tài khoản.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Xung đột lịch, trạng thái, hạn thao tác hoặc Idempotency-Key. Danh sách mã áp dụng nằm trong
+        mô tả từng operation.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unexpected:
+      description: Lỗi không dự kiến, trả cấu trúc lỗi chung.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+x-realtime:
+  transport: STOMP over WebSocket
+  endpoint: /ws
+  authentication: 'Header STOMP CONNECT Authorization: Bearer <access-token>. HTTP handshake được phép truy
+    cập. CONNECT và SUBSCRIBE yêu cầu xác thực, Origin phải thuộc allowed-origins.'
+  subscriptions:
+  - destination: /topic/courts/{courtId}/availability/{date}
+    alias: /topic/courts/{courtId}/{date}
+    description: date theo Asia/Ho_Chi_Minh. Sự kiện được gửi sau commit, client tải lại lịch qua GET /courts/{id}/availability.
+    payload:
+      $ref: '#/components/schemas/CourtAvailabilityChanged'
+  - destination: /user/queue/bookings
+    description: Sự kiện của tài khoản người chơi hiện tại. Tải lại chi tiết hoặc danh sách khi nhận.
+    payload:
+      $ref: '#/components/schemas/BookingChanged'
+  - destination: /user/queue/owner-bookings
+    description: Sự kiện đơn tại địa điểm của chủ sân nhận thông báo.
+    payload:
+      $ref: '#/components/schemas/BookingChanged'
+  reconnect: Sau khi kết nối lại, tải lại dữ liệu HTTP vì broker trong bộ nhớ không lưu sự kiện để phát lại.

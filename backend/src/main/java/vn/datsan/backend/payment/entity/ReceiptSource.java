@@ -1,8 +1,8 @@
 package vn.datsan.backend.payment.entity;
 
 public enum ReceiptSource {
-    /** Thành viên chuyển khoản, xác nhận qua cổng thanh toán. */
-    GATEWAY_TRANSFER,
+    /** Thành viên thanh toán qua cổng (VNPAY). */
+    GATEWAY_PAYMENT,
     /** Chủ sân tự khai báo, với đơn đặt hộ Guest. */
     OWNER_RECORDED
 }

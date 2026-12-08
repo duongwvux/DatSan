@@ -9,7 +9,7 @@ import { HOUR, MINUTE, iso } from './time'
 
 /**
  * Bảng công cụ demo — chỉ hiện khi bật mock. Giúp trình bày các nhánh phụ thuộc thời gian
- * (hết giữ chỗ, chuyển khoản, chốt kết quả sau giờ chơi) mà không phải chờ thật.
+ * (hết giữ chỗ, thanh toán VNPAY, chốt kết quả sau giờ chơi) mà không phải chờ thật.
  */
 export function MockDevPanel() {
   const queryClient = useQueryClient()
@@ -63,7 +63,7 @@ export function MockDevPanel() {
             persist()
           }}
         />
-        Tự giả lập chuyển khoản sau {db.settings.autoPaySeconds} giây
+        Tự giả lập thanh toán VNPAY thành công sau {db.settings.autoPaySeconds} giây
       </label>
       <div className="grid gap-2">
         <Button
@@ -79,7 +79,7 @@ export function MockDevPanel() {
             })
           }
         >
-          Chuyển khoản ngay cho đơn đang giữ
+          Thanh toán ngay cho đơn đang giữ
         </Button>
         <Button
           variant="outline"

@@ -123,18 +123,25 @@ public class PaymentFixture {
         return id;
     }
 
-    /** Đơn đã thanh toán qua cổng: có giao dịch thành công và tiền thực nhận, rồi đặt trạng thái. */
+    /** Đơn đã thanh toán qua VNPAY: có lần thanh toán, giao dịch thành công và tiền thực nhận, rồi đặt trạng thái. */
     public void paidViaGateway(UUID bookingId, String status) {
+        UUID request = UUID.randomUUID();
         UUID transaction = UUID.randomUUID();
 
         jdbc.update("""
-            insert into payment_transactions (id, provider, gateway_transaction_ref, booking_id, amount,
-                status, received_at)
-            values (?, 'SEPAY', ?, ?, ?, 'SUCCEEDED', now())
-            """, transaction, "FX-" + transaction, bookingId, TOTAL);
+            insert into payment_requests (id, booking_id, provider, txn_ref, amount_due, order_info, payment_url,
+                client_ip, created_at, expires_at, status, response_code, completed_at)
+            values (?, ?, 'VNPAY', ?, ?, 'Thanh toan', 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
+                '127.0.0.1', now(), now(), 'SUCCEEDED', '00', now())
+            """, request, bookingId, "FX" + request.toString().replace("-", ""), TOTAL);
+        jdbc.update("""
+            insert into payment_transactions (id, provider, gateway_transaction_ref, payment_request_id, booking_id,
+                amount, status, received_at)
+            values (?, 'VNPAY', ?, ?, ?, ?, 'SUCCEEDED', now())
+            """, transaction, "FX-" + transaction, request, bookingId, TOTAL);
         jdbc.update("""
             insert into owner_receipts (id, booking_id, payment_transaction_id, source, amount_received, received_at)
-            values (?, ?, ?, 'GATEWAY_TRANSFER', ?, now())
+            values (?, ?, ?, 'GATEWAY_PAYMENT', ?, now())
             """, UUID.randomUUID(), bookingId, transaction, TOTAL);
         jdbc.update("update bookings set status = ?, paid_at = now() where id = ?", status, bookingId);
     }
@@ -162,8 +169,6 @@ public class PaymentFixture {
             jdbc.update("delete from booking_guest_details where booking_id = ?", booking);
             jdbc.update("delete from bookings where id = ?", booking);
         }
-        // Giao dịch không khớp đơn nào chỉ do test tạo.
-        jdbc.update("delete from payment_transactions where booking_id is null");
         courts.forEach(id -> jdbc.update("delete from courts where id = ?", id));
         venues.forEach(id -> jdbc.update("delete from venues where id = ?", id));
         sports.forEach(id -> jdbc.update("delete from sports where id = ?", id));
@@ -195,7 +200,7 @@ public class PaymentFixture {
                 .toList());
     }
 
-    /** Mã đơn ngẫu nhiên dạng DSXXXXXXXX (chữ hoa + số), dùng làm nội dung chuyển khoản. */
+    /** Mã đơn ngẫu nhiên dạng DSXXXXXXXX (chữ hoa + số). */
     public static String code() {
         return "DS" + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase(Locale.ROOT);
     }

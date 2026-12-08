@@ -48,7 +48,7 @@ class PaymentRequestApiTest {
     void setUp() {
         data = new PaymentFixture(jdbc);
         place = data.place("Chủ sân");
-        member = data.user("Người chơi", "PLAYER");
+        member = data.user("Người chơi", "MEMBER");
     }
 
     @Test
@@ -125,7 +125,7 @@ class PaymentRequestApiTest {
     @Test
     void otherPeoplesAndGuestBookingsLookMissing() throws Exception {
         UUID booking = data.memberBooking(place, member, code(), "HOLD", Instant.now());
-        UUID stranger = data.user("Người lạ", "PLAYER");
+        UUID stranger = data.user("Người lạ", "MEMBER");
         UUID guest = data.guestBooking(place, code());
 
         mvc.perform(post(URL, booking))

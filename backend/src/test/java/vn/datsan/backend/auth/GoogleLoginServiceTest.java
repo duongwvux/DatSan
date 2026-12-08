@@ -3,6 +3,7 @@ package vn.datsan.backend.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,7 @@ import vn.datsan.backend.auth.oauth2.GoogleLoginService;
 import vn.datsan.backend.auth.oauth2.GoogleLoginService.GoogleProfile;
 import vn.datsan.backend.auth.oauth2.OAuth2LoginRejectedException;
 import vn.datsan.backend.auth.repository.PasswordCredentialRepository;
+import vn.datsan.backend.user.entity.Gender;
 import vn.datsan.backend.user.entity.Role;
 import vn.datsan.backend.user.entity.User;
 import vn.datsan.backend.user.repository.UserRepository;
@@ -34,15 +36,19 @@ class GoogleLoginServiceTest {
     @Autowired TransactionTemplate transactions;
 
     @Test
-    void newGoogleAccountBecomesVerifiedPlayerWithoutPassword() {
+    void newGoogleAccountBecomesVerifiedMemberWithoutPassword() {
         GoogleProfile profile = profile(newEmail(), true);
 
         UUID userId = googleLogin.resolveUser(profile);
         User user = users.findById(userId).orElseThrow();
 
         assertThat(user.isEmailVerified()).isTrue();
-        assertThat(user.getRoles()).containsExactly(Role.PLAYER);
+        assertThat(user.getRoles()).containsExactly(Role.MEMBER);
         assertThat(user.getPhone()).isNull();
+        // Google không cung cấp các trường Q03; người dùng bổ sung sau ở trang hồ sơ.
+        assertThat(user.getGender()).isNull();
+        assertThat(user.getDateOfBirth()).isNull();
+        assertThat(user.getContactAddress()).isNull();
         assertThat(credentials.existsById(userId)).isFalse();
     }
 
@@ -64,7 +70,7 @@ class GoogleLoginServiceTest {
     @Test
     void emailCollisionWithExistingAccountIsNotAutoLinked() {
         String email = newEmail();
-        accounts.createLocalPlayer("Nguyen Van A", email, "+84912345678");
+        accounts.createLocalMember("Nguyen Van A", email, "+84912345678", Gender.MALE, LocalDate.of(2000, 1, 1), "Cầu Giấy, Hà Nội");
 
         assertThatThrownBy(() -> googleLogin.resolveUser(profile(email, true)))
             .isInstanceOf(OAuth2LoginRejectedException.class)

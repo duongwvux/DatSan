@@ -57,7 +57,7 @@ public class PaymentFixture {
     }
 
     public Place place(String ownerName) {
-        UUID owner = user(ownerName, "PLAYER", "OWNER");
+        UUID owner = user(ownerName, "MEMBER", "OWNER");
         UUID sport = UUID.randomUUID();
         UUID venue = UUID.randomUUID();
         UUID court = UUID.randomUUID();
@@ -191,11 +191,11 @@ public class PaymentFixture {
         return instant == null ? null : OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
     }
 
-    /** Đăng nhập giả bằng JWT với subject là id tài khoản; mặc định vai trò PLAYER. */
+    /** Đăng nhập giả bằng JWT với subject là id tài khoản; mặc định vai trò MEMBER. */
     public static RequestPostProcessor as(UUID userId, String... roles) {
         return jwt()
             .jwt(token -> token.subject(userId.toString()))
-            .authorities(Arrays.stream(roles.length == 0 ? new String[] {"PLAYER"} : roles)
+            .authorities(Arrays.stream(roles.length == 0 ? new String[] {"MEMBER"} : roles)
                 .<GrantedAuthority>map(role -> new SimpleGrantedAuthority("ROLE_" + role))
                 .toList());
     }

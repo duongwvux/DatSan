@@ -38,7 +38,7 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO user_roles (user_id, role)
 SELECT owner_id, 'OWNER' FROM demo_venues
-UNION ALL SELECT md5('datsan-week2-member')::uuid, 'PLAYER'
+UNION ALL SELECT md5('datsan-week2-member')::uuid, 'MEMBER'
 ON CONFLICT (user_id, role) DO NOTHING;
 
 INSERT INTO sports (id, name)

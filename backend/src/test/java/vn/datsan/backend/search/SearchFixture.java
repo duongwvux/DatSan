@@ -22,7 +22,7 @@ public class SearchFixture {
                 insert into users (id, full_name, email, normalized_email, phone, status, created_at, updated_at)
                 values (?, ?, ?, ?, '+84901234567', 'ACTIVE', now(), now())
                 """, id, name, email, email);
-        jdbc.update("insert into user_roles (user_id, role) values (?, 'PLAYER')", id);
+        jdbc.update("insert into user_roles (user_id, role) values (?, 'MEMBER')", id);
         return id;
     }
 

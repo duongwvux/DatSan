@@ -60,7 +60,7 @@ class RefundFlowIntegrationTest {
     void setUp() {
         data = new PaymentFixture(jdbc);
         place = data.place("Chủ sân hoàn tiền");
-        member = data.user("Thành viên hoàn tiền", "PLAYER");
+        member = data.user("Thành viên hoàn tiền", "MEMBER");
         bookingCode = code();
         booking = data.memberBooking(place, member, bookingCode, "HOLD", Instant.now());
         data.paidViaGateway(booking, "CANCELLED");
@@ -156,7 +156,7 @@ class RefundFlowIntegrationTest {
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("BOOKING_INVALID_STATE"));
 
-        UUID stranger = data.user("Người lạ", "PLAYER");
+        UUID stranger = data.user("Người lạ", "MEMBER");
         mvc.perform(post("/api/v1/refunds/{id}/member-confirmations", refundId).with(as(stranger)))
             .andExpect(status().isNotFound());
         mvc.perform(post("/api/v1/refunds/{id}/member-confirmations", refundId).with(as(member)))
@@ -178,7 +178,7 @@ class RefundFlowIntegrationTest {
 
     @Test
     void overdueRefundGoesToAdminsWhoOnlyRecordTheResult() throws Exception {
-        UUID admin = data.user("Quản trị viên", "PLAYER", "ADMIN");
+        UUID admin = data.user("Quản trị viên", "MEMBER", "ADMIN");
         RefundResponse opened = refunds.open(booking, RefundReason.OWNER_REJECTED);
         assertThat(opened.dueAt()).isBefore(Instant.now().plus(Duration.ofHours(12)).plusSeconds(5));
 

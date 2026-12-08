@@ -31,7 +31,7 @@ class VnpayNotConfiguredTest {
     @Test
     void noPaymentLinkAndNoCallbackIsTrusted() throws Exception {
         PaymentFixture data = new PaymentFixture(jdbc);
-        UUID member = data.user("Người chơi", "PLAYER");
+        UUID member = data.user("Người chơi", "MEMBER");
         UUID booking = data.memberBooking(data.place("Chủ sân"), member, code(), "HOLD", Instant.now());
 
         mvc.perform(post("/api/v1/bookings/{id}/payment-requests", booking).with(as(member)))

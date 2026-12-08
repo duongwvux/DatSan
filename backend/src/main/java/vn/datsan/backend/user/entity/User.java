@@ -1,6 +1,7 @@
 package vn.datsan.backend.user.entity;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Objects;
@@ -46,6 +47,17 @@ public class User {
     @Column(name = "avatar_url", length = 1024)
     private String avatarUrl;
 
+    /** Ba trường hồ sơ theo Q03: bắt buộc khi đăng ký bằng email, null với tài khoản Google chưa bổ sung. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "gender", length = 30)
+    private Gender gender;
+
+    @Column(name = "date_of_birth")
+    private LocalDate dateOfBirth;
+
+    @Column(name = "contact_address", length = 255)
+    private String contactAddress;
+
     @Column(name = "email_verified_at")
     private Instant emailVerifiedAt;
 
@@ -72,7 +84,7 @@ public class User {
         // JPA
     }
 
-    /** Tài khoản mới luôn ACTIVE và chỉ có vai trò PLAYER. */
+    /** Tài khoản mới luôn ACTIVE và chỉ có vai trò MEMBER. */
     public User(
             String fullName,
             String email,
@@ -86,7 +98,7 @@ public class User {
         this.normalizedEmail = requireText(normalizedEmail, "normalizedEmail");
         this.phone = phone;
         this.status = UserStatus.ACTIVE;
-        this.roles.add(Role.PLAYER);
+        this.roles.add(Role.MEMBER);
         this.createdAt = Objects.requireNonNull(now, "now");
         this.updatedAt = now;
     }
@@ -117,7 +129,20 @@ public class User {
         this.updatedAt = Objects.requireNonNull(now, "now");
     }
 
-    /** Thêm vai trò, giữ nguyên các vai trò đang có (duyệt OWNER vẫn giữ PLAYER). */
+    /** Ghi giới tính, ngày sinh, địa chỉ liên hệ; kiểm tra giá trị nằm ở tầng gọi. */
+    public void changePersonalInfo(
+            Gender gender,
+            LocalDate dateOfBirth,
+            String contactAddress,
+            Instant now
+    ) {
+        this.gender = gender;
+        this.dateOfBirth = dateOfBirth;
+        this.contactAddress = contactAddress;
+        this.updatedAt = Objects.requireNonNull(now, "now");
+    }
+
+    /** Thêm vai trò, giữ nguyên các vai trò đang có (duyệt OWNER vẫn giữ MEMBER). */
     public void grantRole(Role role, Instant now) {
         if (roles.add(Objects.requireNonNull(role, "role"))) {
             this.updatedAt = Objects.requireNonNull(now, "now");

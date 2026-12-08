@@ -36,7 +36,6 @@ export interface MockUser {
 
 export interface MockSport {
   id: string
-  code: string
   name: string
 }
 
@@ -260,11 +259,11 @@ export function randomCode(length = 8) {
 const img = (id: string) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=1200&q=70`
 
 const SPORTS: MockSport[] = [
-  { id: 'sport-badminton', code: 'BADMINTON', name: 'Cầu lông' },
-  { id: 'sport-pickleball', code: 'PICKLEBALL', name: 'Pickleball' },
-  { id: 'sport-football-5', code: 'FOOTBALL_5', name: 'Bóng đá 5 người' },
-  { id: 'sport-football-7', code: 'FOOTBALL_7', name: 'Bóng đá 7 người' },
-  { id: 'sport-tennis', code: 'TENNIS', name: 'Quần vợt' },
+  { id: 'sport-badminton', name: 'Cầu lông' },
+  { id: 'sport-pickleball', name: 'Pickleball' },
+  { id: 'sport-football-5', name: 'Bóng đá 5 người' },
+  { id: 'sport-football-7', name: 'Bóng đá 7 người' },
+  { id: 'sport-tennis', name: 'Quần vợt' },
 ]
 
 export const DEMO_USER_ID = '5d1e7a2b-0000-4000-8000-000000000001'

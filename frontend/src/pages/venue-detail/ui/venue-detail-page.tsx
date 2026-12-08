@@ -101,7 +101,7 @@ export function VenueDetailPage() {
               <span className="text-muted-foreground">({venue.ratingCount} đánh giá)</span>
             </a>
           )}
-          <span>Từ {formatVnd(venue.minPricePerHour)}/giờ</span>
+          {venue.minPricePerHour > 0 && <span>Từ {formatVnd(venue.minPricePerHour)}/giờ</span>}
         </div>
       </header>
 

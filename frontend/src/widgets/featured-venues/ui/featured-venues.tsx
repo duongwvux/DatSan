@@ -10,25 +10,26 @@ import { cn, formatVndShort } from '@/shared/lib'
 import { Button, Reveal } from '@/shared/ui'
 
 /** Ảnh mặt sân cho từng môn (ảnh mở, nguồn ghi ở cuối trang chủ). */
+/** Ảnh minh họa theo tên môn trong bảng `sports` (bảng chỉ có tên, không có mã). */
 const SPORT_PHOTOS: Record<string, { src: string; alt: string; position?: string }> = {
-  BADMINTON: {
+  'Cầu lông': {
     src: '/images/badminton-hall.jpg',
     alt: 'Sân cầu lông trong nhà, thảm xanh kẻ vạch trắng, cột lưới số 1, một người ngồi nghỉ trên hàng ghế xanh',
   },
-  PICKLEBALL: {
+  Pickleball: {
     src: '/images/pickleball-courts.jpg',
     alt: 'Dãy sân pickleball ngoài trời, lòng sân xanh dương, viền xanh lá, lưới căng giữa sân',
     position: '50% 70%',
   },
-  FOOTBALL_5: {
+  'Bóng đá 5 người': {
     src: '/images/hanoi-football-pitch.jpg',
     alt: 'Sân bóng cỏ nhân tạo có lưới bao quanh, nhiều nhóm đang đá, phía sau là nhà cao tầng',
   },
-  FOOTBALL_7: {
+  'Bóng đá 7 người': {
     src: '/images/hanoi-football-pitch.jpg',
     alt: 'Sân bóng cỏ nhân tạo có lưới bao quanh, nhiều nhóm đang đá, phía sau là nhà cao tầng',
   },
-  TENNIS: {
+  'Quần vợt': {
     src: '/images/pickleball-courts.jpg',
     alt: 'Dãy sân ngoài trời, lòng sân xanh dương, viền xanh lá, lưới căng giữa sân',
     position: '50% 70%',
@@ -53,7 +54,7 @@ export function FeaturedVenues() {
   const venuesOf = (id: string) =>
     data?.items.filter((venue) => venue.sports.some((sport) => sport.id === id)) ?? []
   const current = sports.find((sport) => sport.id === sportId)
-  const photo = SPORT_PHOTOS[current?.code ?? 'BADMINTON'] ?? SPORT_PHOTOS.BADMINTON!
+  const photo = SPORT_PHOTOS[current?.name ?? ''] ?? SPORT_PHOTOS['Cầu lông']!
 
   return (
     <section aria-labelledby="featured-title" className="bg-court-blue py-24 text-white sm:py-32 lg:py-40">
@@ -196,8 +197,12 @@ function VenueBand({ venue, tone }: { venue: VenueSummary; tone: 'a' | 'b' }) {
         )}
       </span>
       <p className="self-end pt-3 text-[length:var(--step-body)] font-semibold tabular sm:self-center sm:pt-0">
-        {formatVndShort(venue.minPricePerHour)}
-        <span className="text-sm font-normal text-white/75">/giờ</span>
+        {venue.minPricePerHour > 0 && (
+          <>
+            {formatVndShort(venue.minPricePerHour)}
+            <span className="text-sm font-normal text-white/75">/giờ</span>
+          </>
+        )}
       </p>
       <div className="min-w-0 self-start pb-3 sm:self-center sm:pb-0">
         <p className="truncate text-[length:var(--step-body)] font-medium">{venue.name}</p>

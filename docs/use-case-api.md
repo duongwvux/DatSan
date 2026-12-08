@@ -243,7 +243,7 @@ Cột "Đã có" đánh dấu endpoint đã được triển khai trên nhánh `
 
 | Module | Method và path | Đã có | Quyền / mục đích |
 |---|---|:---:|---|
-| auth | POST `/auth/register`, `/auth/email-verifications`, `/auth/email-verification-requests` | ✅ | Đăng ký, xác thực email, gửi lại link (cần bổ sung trường theo Q03) |
+| auth | POST `/auth/register`, `/auth/email-verifications`, `/auth/email-verification-requests` | ✅ | Đăng ký (đủ trường Q03 từ 08/12), xác thực email, gửi lại link |
 | auth | POST `/auth/login`, `/auth/refresh`, `/auth/logout`; GET `/auth/csrf` | ✅ | Phiên đăng nhập |
 | auth | POST `/auth/password-reset-requests`, `/auth/password-resets` | ✅ | Quên mật khẩu |
 | auth | GET `/oauth2/authorization/google`; GET `/login/oauth2/code/google` | ✅ | Đăng nhập Google; nằm ngoài `/api/v1` |
@@ -251,7 +251,7 @@ Cột "Đã có" đánh dấu endpoint đã được triển khai trên nhánh `
 | user | PATCH `/users/me` | | Sửa hồ sơ; không sửa email, vai trò, trạng thái |
 | upload | POST `/uploads` | | Người đã đăng nhập; ảnh JPEG/PNG/WebP, tài liệu PDF |
 | owner application | POST `/owner-applications`; GET `/owner-applications/me` | | Thành viên chưa là chủ sân |
-| search | GET `/venues`, `/venues/{id}`, `/venues/{id}/reviews`; GET `/sports` | | Công khai |
+| search | GET `/venues`, `/venues/{id}`, `/venues/{id}/reviews`; GET `/sports` | ✅ | Công khai |
 | booking | GET `/courts/{id}/availability?date=` | | Người đã đăng nhập (Q09) |
 | booking | POST `/booking-quotes` | | Báo giá kèm mã giảm giá, không giữ chỗ |
 | booking | POST `/bookings`; GET `/bookings?group=`; GET `/bookings/{id}` | | Thành viên; chỉ đơn của mình |
@@ -260,7 +260,7 @@ Cột "Đã có" đánh dấu endpoint đã được triển khai trên nhánh `
 | payment | GET `/payments/vnpay/ipn`; GET `/payments/vnpay/return` | | Xác thực bằng chữ ký HMAC của VNPAY, không dùng JWT |
 | refund | POST `/refunds/{id}/member-confirmations` | | Chủ đơn xác nhận đã nhận tiền |
 | notification | GET `/notifications`; PATCH `/notifications/{id}` | | Người nhận; PATCH chỉ nhận `read: true` |
-| review | POST `/bookings/{id}/reviews`; PATCH `/reviews/{id}` | | Chủ đơn hoặc tác giả (Q12) |
+| review | POST `/bookings/{id}/reviews`; PATCH `/reviews/{id}` | ✅ | Chủ đơn hoặc tác giả (Q12) |
 | owner venue | GET/PATCH `/owner/venue`; PUT `/owner/venue/payout-account` | | Chủ sân |
 | owner court | GET/POST `/owner/venue/courts`; PATCH `/owner/courts/{id}`; PUT `/owner/courts/{id}/opening-hours` | | Chủ sân; `hidden: true` để ẩn sân con |
 | owner price | GET/POST `/owner/courts/{id}/price-rules`; PATCH/DELETE `/owner/price-rules/{id}` | | Chủ sân; kiểm tra chồng lấn theo Q10 |

@@ -72,7 +72,7 @@ public class GoogleLoginService {
             ? profile.email()
             : profile.fullName();
 
-        User user = users.createGooglePlayer(
+        User user = users.createGoogleMember(
             truncate(fullName, 100),
             profile.email(),
             profile.pictureUrl() != null && profile.pictureUrl().length() <= 1024

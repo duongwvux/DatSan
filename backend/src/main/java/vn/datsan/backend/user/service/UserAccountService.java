@@ -2,8 +2,10 @@ package vn.datsan.backend.user.service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -15,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
 import vn.datsan.backend.common.exception.ApiException;
+import vn.datsan.backend.user.entity.Gender;
 import vn.datsan.backend.user.entity.Role;
 import vn.datsan.backend.user.entity.User;
 import vn.datsan.backend.user.entity.UserStatus;
@@ -48,16 +51,35 @@ public class UserAccountService {
         return users.findByNormalizedEmail(EmailNormalizer.normalize(email));
     }
 
-    /** Tạo tài khoản đăng ký bằng email: PLAYER, ACTIVE, chưa xác thực email. */
+    /**
+     * Tạo tài khoản đăng ký bằng email: MEMBER, ACTIVE, chưa xác thực email.
+     * Số điện thoại đã chuẩn hóa và ngày sinh đã kiểm tra ở tầng gọi.
+     */
     @Transactional
-    public User createLocalPlayer(String fullName, String email, String phone) {
-        return create(fullName, email, phone, null, false);
+    public User createLocalMember(
+            String fullName,
+            String email,
+            String phone,
+            Gender gender,
+            LocalDate dateOfBirth,
+            String contactAddress
+    ) {
+        return create(
+            fullName,
+            email,
+            phone,
+            null,
+            false,
+            Objects.requireNonNull(gender, "gender"),
+            Objects.requireNonNull(dateOfBirth, "dateOfBirth"),
+            contactAddress.trim()
+        );
     }
 
-    /** Tạo tài khoản từ Google với email đã được Google xác minh. */
+    /** Tạo tài khoản từ Google với email đã được Google xác minh; chưa có giới tính, ngày sinh, địa chỉ. */
     @Transactional
-    public User createGooglePlayer(String fullName, String email, String avatarUrl) {
-        return create(fullName, email, null, avatarUrl, true);
+    public User createGoogleMember(String fullName, String email, String avatarUrl) {
+        return create(fullName, email, null, avatarUrl, true, null, null, null);
     }
 
     @Transactional
@@ -71,7 +93,10 @@ public class UserAccountService {
             String email,
             String phone,
             String avatarUrl,
-            boolean emailVerified
+            boolean emailVerified,
+            Gender gender,
+            LocalDate dateOfBirth,
+            String contactAddress
     ) {
         String displayEmail = email.trim();
         String normalizedEmail = EmailNormalizer.normalize(email);
@@ -91,6 +116,10 @@ public class UserAccountService {
 
         if (avatarUrl != null) {
             user.changeAvatarUrl(avatarUrl, now);
+        }
+
+        if (gender != null || dateOfBirth != null || contactAddress != null) {
+            user.changePersonalInfo(gender, dateOfBirth, contactAddress, now);
         }
 
         if (emailVerified) {

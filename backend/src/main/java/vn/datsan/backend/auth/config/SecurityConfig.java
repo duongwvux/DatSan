@@ -89,7 +89,10 @@ public class SecurityConfig {
                 .requestMatchers("/oauth2/**", "/login/oauth2/**").permitAll()
                 .requestMatchers("/actuator/health", "/error").permitAll()
                 .requestMatchers(HttpMethod.GET, VNPAY_CALLBACKS + "ipn", VNPAY_CALLBACKS + "return").permitAll()
-                // Các module khác thêm API công khai (tìm sân, xem lịch...) tại đây.
+                // Tra cứu sân và đánh giá (UC-01) công khai; lịch trống cần đăng nhập (Q09).
+                .requestMatchers(HttpMethod.GET, "/api/v1/venues", "/api/v1/venues/*",
+                    "/api/v1/venues/*/reviews", "/api/v1/sports").permitAll()
+                // Các module khác thêm API công khai tại đây.
                 .anyRequest().authenticated())
             .oauth2ResourceServer(resourceServer -> resourceServer
                 .bearerTokenResolver(bearerTokenResolver())

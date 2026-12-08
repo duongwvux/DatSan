@@ -8,6 +8,7 @@ export interface Review {
   courtName: string
   rating: number
   content: string
+  /** Backend chưa có API tải tệp nên hiện luôn rỗng. */
   imageUrls: string[]
   createdAt: IsoDateTime
   updatedAt: IsoDateTime | null

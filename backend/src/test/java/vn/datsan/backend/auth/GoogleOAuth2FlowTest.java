@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -29,6 +30,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import jakarta.servlet.http.Cookie;
 import vn.datsan.backend.auth.oauth2.GoogleLoginSuccessHandler;
 import vn.datsan.backend.auth.web.RefreshCookies;
+import vn.datsan.backend.user.entity.Gender;
 import vn.datsan.backend.user.service.UserAccountService;
 
 @SpringBootTest
@@ -95,7 +97,7 @@ class GoogleOAuth2FlowTest {
     @Test
     void successHandlerRejectsEmailCollisionWithSafeCode() throws Exception {
         String email = newEmail();
-        accounts.createLocalPlayer("Nguyen Van A", email, "+84912345678");
+        accounts.createLocalMember("Nguyen Van A", email, "+84912345678", Gender.MALE, LocalDate.of(2000, 1, 1), "Cầu Giấy, Hà Nội");
 
         MockHttpServletResponse response = handleSuccess(email, true);
 

@@ -69,7 +69,7 @@ class VnpayIntegrationTest {
     void setUp() {
         data = new PaymentFixture(jdbc);
         place = data.place("Chủ sân VNPAY");
-        member = data.user("Người chơi VNPAY", "PLAYER");
+        member = data.user("Người chơi VNPAY", "MEMBER");
     }
 
     @AfterEach

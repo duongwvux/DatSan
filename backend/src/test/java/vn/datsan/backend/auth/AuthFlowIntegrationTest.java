@@ -54,11 +54,12 @@ class AuthFlowIntegrationTest {
     // ---------- Đăng ký và xác thực email ----------
 
     @Test
-    void registerCreatesUnverifiedPlayerAndIgnoresRolesInBody() throws Exception {
+    void registerCreatesUnverifiedMemberAndIgnoresRolesInBody() throws Exception {
         String email = newEmail();
 
         mvc.perform(json(post("/api/v1/auth/register"), """
-                {"fullName":"Nguyen Van A","email":"%s","phone":"0912345678",
+                {"fullName":"Nguyen Van A","gender":"FEMALE","dateOfBirth":"2001-03-15",
+                 "contactAddress":"  Cầu Giấy, Hà Nội  ","email":"%s","phone":"0912345678",
                  "password":"%s","roles":["ADMIN"],"status":"LOCKED"}
                 """.formatted(email, PASSWORD)))
             .andExpect(status().isCreated())
@@ -73,10 +74,57 @@ class AuthFlowIntegrationTest {
             .andExpect(jsonPath("$.email").value(email))
             .andExpect(jsonPath("$.emailVerified").value(false))
             .andExpect(jsonPath("$.roles.length()").value(1))
-            .andExpect(jsonPath("$.roles[0]").value("PLAYER"));
+            .andExpect(jsonPath("$.roles[0]").value("MEMBER"))
+            .andExpect(jsonPath("$.phone").value("+84912345678"))
+            .andExpect(jsonPath("$.gender").value("FEMALE"))
+            .andExpect(jsonPath("$.dateOfBirth").value("2001-03-15"))
+            .andExpect(jsonPath("$.contactAddress").value("Cầu Giấy, Hà Nội"));
 
         assertThat(users.findByNormalizedEmail(email).orElseThrow().getPhone())
             .isEqualTo("+84912345678");
+    }
+
+    @Test
+    void registerRequiresQ03ProfileFields() throws Exception {
+        mvc.perform(json(post("/api/v1/auth/register"), """
+                {"fullName":"Nguyen Van A","contactAddress":"   ","email":"%s",
+                 "phone":"0912345678","password":"%s"}
+                """.formatted(newEmail(), PASSWORD)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+            .andExpect(jsonPath("$.errors[*].field").value(
+                org.hamcrest.Matchers.containsInAnyOrder("gender", "dateOfBirth", "contactAddress")))
+            .andExpect(jsonPath("$.errors[*].code").value(
+                org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is("REQUIRED"))));
+
+        mvc.perform(json(post("/api/v1/auth/register"),
+                registerBody(newEmail(), PASSWORD).replace("\"MALE\"", "\"UNKNOWN\"")))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("INVALID_JSON"));
+    }
+
+    @Test
+    void registerRejectsTooYoungOrImplausibleDateOfBirth() throws Exception {
+        // Mốc 10 tuổi tính theo ngày ở Việt Nam, cùng đồng hồ mà backend dùng.
+        java.time.LocalDate today = java.time.LocalDate.ofInstant(
+            clock.instant(), java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+
+        for (String dateOfBirth : new String[] {
+                today.minusYears(10).plusDays(1).toString(),
+                today.plusDays(1).toString(),
+                "1899-12-31"
+        }) {
+            mvc.perform(json(post("/api/v1/auth/register"),
+                    registerBody(newEmail(), PASSWORD).replace("2000-01-01", dateOfBirth)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("dateOfBirth"))
+                .andExpect(jsonPath("$.errors[0].code").value("INVALID_DATE"));
+        }
+
+        // Tròn 10 tuổi hôm nay thì được đăng ký.
+        mvc.perform(json(post("/api/v1/auth/register"),
+                registerBody(newEmail(), PASSWORD).replace("2000-01-01", today.minusYears(10).toString())))
+            .andExpect(status().isCreated());
     }
 
     @Test
@@ -104,9 +152,8 @@ class AuthFlowIntegrationTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors[0].field").value("password"));
 
-        mvc.perform(json(post("/api/v1/auth/register"), """
-                {"fullName":"Nguyen Van A","email":"%s","phone":"12345","password":"%s"}
-                """.formatted(newEmail(), PASSWORD)))
+        mvc.perform(json(post("/api/v1/auth/register"),
+                registerBody(newEmail(), PASSWORD).replace("0912345678", "12345")))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors[0].field").value("phone"));
 
@@ -631,7 +678,8 @@ class AuthFlowIntegrationTest {
 
     private static String registerBody(String email, String password) {
         return """
-            {"fullName":"Nguyen Van A","email":"%s","phone":"0912345678","password":"%s"}
+            {"fullName":"Nguyen Van A","gender":"MALE","dateOfBirth":"2000-01-01",
+             "contactAddress":"Cầu Giấy, Hà Nội","email":"%s","phone":"0912345678","password":"%s"}
             """.formatted(email, password);
     }
 

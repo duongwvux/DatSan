@@ -53,7 +53,7 @@ flowchart LR
 | Quyền hiện hành | Đọc roles, emailVerified và trạng thái User từ DB ở request được bảo vệ; JWT không là nguồn duy nhất cho quyền |
 | Thu hồi tức thời | Kiểm tra `sid` còn hiệu lực và User không bị khóa ở mỗi request được bảo vệ. Chấp nhận truy vấn DB để đơn giản và đáp ứng UC11 (khóa tài khoản) |
 | Chưa xác thực email | Cho đăng nhập và xem/sửa hồ sơ; không được tạo đơn hoặc nộp hồ sơ OWNER. Phần chặn nộp OWNER là đề xuất bổ sung |
-| Vai trò mới | Luôn PLAYER; OWNER chỉ được thêm sau duyệt, giữ PLAYER; ADMIN cấp qua quy trình nội bộ |
+| Vai trò mới | Luôn MEMBER; OWNER chỉ được thêm sau duyệt, giữ MEMBER; ADMIN cấp qua quy trình nội bộ |
 | Deploy | Cùng origin qua reverse proxy; dev qua Vite. Không cần CORS cho đường gọi này |
 | Google | Authorization Code + OpenID Connect, scope `openid email profile`; backend xử lý callback và phát phiên DatSan |
 
@@ -89,7 +89,7 @@ Chính sách dữ liệu đề xuất:
 
 1. Frontend gửi `fullName, email, phone, password` đến `POST /api/v1/auth/register`; không gửi roles/status/userId.
 2. Backend validate, chuẩn hóa email/phone, áp dụng rate limit, hash password.
-3. Trong transaction tạo User ACTIVE nhưng chưa xác thực email, credential và PLAYER; tạo token VERIFY_EMAIL hạn 24 giờ.
+3. Trong transaction tạo User ACTIVE nhưng chưa xác thực email, credential và MEMBER; tạo token VERIFY_EMAIL hạn 24 giờ.
 4. Commit rồi gửi email. Đề xuất lưu tác vụ gửi có retry bền vững cùng transaction; payload chứa link phải được bảo vệ và xóa sớm, không ghi log.
 5. Trả 201 với trạng thái chờ xác thực, không tự cấp phiên. Trang hiển thị hướng dẫn kiểm tra email và nút gửi lại.
 6. Người dùng mở link tới frontend `/verify-email`; mở trang bằng GET không tiêu thụ token. Người dùng xác nhận để frontend POST `{token}` đến `/auth/email-verifications`.
@@ -173,7 +173,7 @@ Chi tiết triển khai logic:
 | Trường hợp | Xử lý |
 |---|---|
 | Đã có `(provider, issuer, sub)` | Lấy User liên kết; kiểm tra ACTIVE rồi tạo phiên; không tự ghi đè email local nếu email Google thay đổi |
-| Chưa liên kết, email mới và `email_verified=true` | Tạo User PLAYER, emailVerifiedAt, identity Google; không tạo mật khẩu giả |
+| Chưa liên kết, email mới và `email_verified=true` | Tạo User MEMBER, emailVerifiedAt, identity Google; không tạo mật khẩu giả |
 | Chưa liên kết, email trùng User hiện có | Không tự nối tài khoản và không tạo User trùng; trả trạng thái cần liên kết, hướng dẫn đăng nhập tài khoản cũ trước |
 | Thiếu email hoặc chưa được Google xác minh | Bản đầu từ chối tạo tài khoản và cho chọn đăng ký local; không bỏ qua yêu cầu xác thực |
 | User bị admin khóa | Không tạo phiên dù Google thành công |
@@ -229,7 +229,7 @@ Bearer API chỉ nhận token từ Authorization, không fallback cookie/session
 | Register/login/email/reset | Công khai có validation/rate limit và bảo vệ request theo loại; không yêu cầu JWT |
 | Refresh/logout | Cookie hợp lệ theo nghiệp vụ, CSRF/Origin; logout không phiên là idempotent |
 | `/users/me` | JWT + phiên hợp lệ + User ACTIVE |
-| Tạo đơn | PLAYER + email đã xác thực + điều kiện booking; đề xuất thêm thông tin liên hệ đầy đủ |
+| Tạo đơn | MEMBER + email đã xác thực + điều kiện booking; đề xuất thêm thông tin liên hệ đầy đủ |
 | `/owner/**` | OWNER và đúng chủ sở hữu tài nguyên; không chỉ kiểm tra prefix |
 | `/admin/**` | ADMIN và đúng hành động được cấp; không tự vượt kiểm tra sở hữu ở API khác |
 
@@ -328,7 +328,7 @@ Thứ tự thực hiện sau khi thống nhất thiết kế: sửa nền packag
 7. Google mới/cũ/hủy/trùng email/thiếu verified email; state/nonce sai, replay callback, redirect không nằm allowlist và callback bị proxy sai.
 8. Google trùng tài khoản chưa verify không tự gộp; link yêu cầu phiên và xác thực lại, identity không chuyển từ User khác.
 9. Admin khóa chặn password, Google, refresh, JWT cũ và WebSocket; mở khóa không hồi sinh token cũ.
-10. PLAYER chưa verify không tạo đơn; OWNER chỉ thao tác sân mình; duyệt OWNER giữ PLAYER và cập nhật quyền hiện hành.
+10. MEMBER chưa verify không tạo đơn; OWNER chỉ thao tác sân mình; duyệt OWNER giữ MEMBER và cập nhật quyền hiện hành.
 11. Reset/đổi password thu hồi mọi phiên; Google-only không được tự tạo mật khẩu qua reset công khai.
 12. MVC và security filter cùng schema lỗi; 401/403/429 đúng nghĩa; log/URL/cache không lộ token; CSRF giả và origin sai bị từ chối.
 13. Chạy cả dev proxy và production HTTPS; bật/tắt mock đúng môi trường; reload trang callback hoạt động; phân biệt offline/503 với expired session.

@@ -42,8 +42,8 @@ class NotificationApiTest {
     @BeforeEach
     void setUp() {
         PaymentFixture data = new PaymentFixture(jdbc);
-        alice = data.user("Alice", "PLAYER");
-        bob = data.user("Bob", "PLAYER");
+        alice = data.user("Alice", "MEMBER");
+        bob = data.user("Bob", "MEMBER");
     }
 
     @Test

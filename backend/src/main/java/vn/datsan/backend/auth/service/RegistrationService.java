@@ -1,7 +1,9 @@
 package vn.datsan.backend.auth.service;
 
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -18,6 +20,7 @@ import vn.datsan.backend.auth.repository.PasswordCredentialRepository;
 import vn.datsan.backend.common.exception.BusinessValidationException;
 import vn.datsan.backend.common.exception.FieldErrorResponse;
 import vn.datsan.backend.user.entity.User;
+import vn.datsan.backend.user.service.DateOfBirthPolicy;
 import vn.datsan.backend.user.service.PhoneNormalizer;
 import vn.datsan.backend.user.service.UserAccountService;
 
@@ -35,26 +38,43 @@ public class RegistrationService {
     private final Clock clock;
 
     /**
-     * Tạo tài khoản PLAYER chưa xác thực email cùng credential và token xác thực.
+     * Tạo tài khoản MEMBER chưa xác thực email cùng credential và token xác thực.
      * Không cấp phiên; email được gửi sau khi commit.
      */
     @Transactional
     public void register(RegisterRequest request) {
         PasswordPolicy.validate(request.password(), "password");
 
-        String phone = PhoneNormalizer.normalize(request.phone())
-            .orElseThrow(() -> new BusinessValidationException(List.of(
-                new FieldErrorResponse(
-                    "phone",
-                    "INVALID_FORMAT",
-                    "Số điện thoại không hợp lệ."
-                )
-            )));
+        List<FieldErrorResponse> errors = new ArrayList<>();
+        Optional<String> phone = PhoneNormalizer.normalize(request.phone());
 
-        User user = users.createLocalPlayer(
+        if (phone.isEmpty()) {
+            errors.add(new FieldErrorResponse(
+                "phone",
+                "INVALID_FORMAT",
+                "Số điện thoại không hợp lệ."
+            ));
+        }
+
+        if (!DateOfBirthPolicy.isValid(request.dateOfBirth(), clock)) {
+            errors.add(new FieldErrorResponse(
+                "dateOfBirth",
+                "INVALID_DATE",
+                "Ngày sinh không hợp lệ (phải đủ %d tuổi).".formatted(DateOfBirthPolicy.MIN_AGE_YEARS)
+            ));
+        }
+
+        if (!errors.isEmpty()) {
+            throw new BusinessValidationException(errors);
+        }
+
+        User user = users.createLocalMember(
             request.fullName(),
             request.email(),
-            phone
+            phone.orElseThrow(),
+            request.gender(),
+            request.dateOfBirth(),
+            request.contactAddress()
         );
 
         credentials.save(new PasswordCredential(

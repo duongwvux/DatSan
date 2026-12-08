@@ -243,7 +243,7 @@ Cột "Đã có" đánh dấu endpoint đã được triển khai trên nhánh `
 
 | Module | Method và path | Đã có | Quyền / mục đích |
 |---|---|:---:|---|
-| auth | POST `/auth/register`, `/auth/email-verifications`, `/auth/email-verification-requests` | ✅ | Đăng ký, xác thực email, gửi lại link (cần bổ sung trường theo Q03) |
+| auth | POST `/auth/register`, `/auth/email-verifications`, `/auth/email-verification-requests` | ✅ | Đăng ký (đủ trường Q03 từ 08/12), xác thực email, gửi lại link |
 | auth | POST `/auth/login`, `/auth/refresh`, `/auth/logout`; GET `/auth/csrf` | ✅ | Phiên đăng nhập |
 | auth | POST `/auth/password-reset-requests`, `/auth/password-resets` | ✅ | Quên mật khẩu |
 | auth | GET `/oauth2/authorization/google`; GET `/login/oauth2/code/google` | ✅ | Đăng nhập Google; nằm ngoài `/api/v1` |

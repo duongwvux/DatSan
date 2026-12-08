@@ -38,7 +38,7 @@ class BookingReminderServiceTest {
     void setUp() {
         data = new PaymentFixture(jdbc);
         place = data.place("Chủ sân nhắc lịch");
-        member = data.user("Thành viên nhắc lịch", "PLAYER");
+        member = data.user("Thành viên nhắc lịch", "MEMBER");
         now = Instant.now();
     }
 

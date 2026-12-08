@@ -16,8 +16,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * Một giao dịch tiền vào do cổng thanh toán báo. Duy nhất theo (provider, gatewayTransactionRef)
- * nên webhook gửi lặp không ghi nhận hai lần.
+ * Một giao dịch trừ tiền thành công do cổng thanh toán báo. Duy nhất theo
+ * (provider, gatewayTransactionRef) và theo yêu cầu thanh toán, nên kết quả báo lặp không ghi hai lần.
  */
 @Entity
 @Table(name = "payment_transactions")
@@ -34,8 +34,10 @@ public class PaymentTransaction {
     @Column(nullable = false, length = 160)
     private String gatewayTransactionRef;
 
+    @Column(nullable = false)
     private UUID paymentRequestId;
 
+    @Column(nullable = false)
     private UUID bookingId;
 
     @Column(nullable = false, precision = 18, scale = 2)
@@ -49,19 +51,16 @@ public class PaymentTransaction {
     @Column(length = 30)
     private PaymentReviewReason reviewReason;
 
-    @Column(length = 40)
-    private String accountNumber;
+    @Column(length = 20)
+    private String bankCode;
 
-    @Column(length = 1000)
-    private String transferContent;
-
-    /** Mã tham chiếu phía ngân hàng, để đối chiếu khi cần. */
+    /** Mã giao dịch phía ngân hàng, để đối chiếu khi cần. */
     @Column(length = 255)
-    private String rawReference;
+    private String bankTransactionNo;
 
     private Instant gatewayOccurredAt;
 
-    /** Thời điểm backend nhận webhook hợp lệ; dùng để so với hạn đối soát (Q05). */
+    /** Thời điểm backend nhận kết quả hợp lệ; dùng để so với hạn đối soát (Q05). */
     @Column(nullable = false)
     private Instant receivedAt;
 
@@ -72,31 +71,25 @@ public class PaymentTransaction {
             UUID bookingId,
             BigDecimal amount,
             PaymentReviewReason reviewReason,
-            String accountNumber,
-            String transferContent,
-            String rawReference,
+            String bankCode,
+            String bankTransactionNo,
             Instant gatewayOccurredAt,
             Instant receivedAt
     ) {
         this.id = UUID.randomUUID();
         this.provider = Objects.requireNonNull(provider, "provider");
         this.gatewayTransactionRef = Objects.requireNonNull(gatewayTransactionRef, "gatewayTransactionRef");
-        this.paymentRequestId = paymentRequestId;
-        this.bookingId = bookingId;
+        this.paymentRequestId = Objects.requireNonNull(paymentRequestId, "paymentRequestId");
+        this.bookingId = Objects.requireNonNull(bookingId, "bookingId");
         this.amount = Objects.requireNonNull(amount, "amount");
         this.status = reviewReason == null
             ? PaymentTransactionStatus.SUCCEEDED
             : PaymentTransactionStatus.REQUIRES_REVIEW;
         this.reviewReason = reviewReason;
-        this.accountNumber = truncate(accountNumber, 40);
-        this.transferContent = truncate(transferContent, 1000);
-        this.rawReference = truncate(rawReference, 255);
+        this.bankCode = truncate(bankCode, 20);
+        this.bankTransactionNo = truncate(bankTransactionNo, 255);
         this.gatewayOccurredAt = gatewayOccurredAt;
         this.receivedAt = Objects.requireNonNull(receivedAt, "receivedAt");
-
-        if (status == PaymentTransactionStatus.SUCCEEDED && bookingId == null) {
-            throw new IllegalArgumentException("A succeeded transaction must belong to a booking");
-        }
     }
 
     public boolean isSucceeded() {

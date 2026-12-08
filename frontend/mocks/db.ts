@@ -92,7 +92,7 @@ export interface MockBooking {
   history: Array<{ status: BookingStatus; occurredAt: string; note: string | null }>
   refundId: string | null
   reviewId: string | null
-  /** Mock: thời điểm giả lập webhook chuyển khoản thành công. */
+  /** Mock: thời điểm giả lập VNPAY báo thanh toán thành công. */
   autoPayAt: number | null
   paymentRequestCreatedAt: string | null
 }

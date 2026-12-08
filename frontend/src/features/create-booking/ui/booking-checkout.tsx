@@ -215,7 +215,7 @@ export function BookingCheckout({
             ]}
           />
           <p className="text-sm text-muted-foreground">
-            Sau khi xác nhận, sân được giữ cho bạn 5 phút để chuyển khoản 100% tổng tiền.
+            Sau khi xác nhận, sân được giữ cho bạn 5 phút để thanh toán 100% tổng tiền qua VNPAY.
           </p>
           <div className="flex flex-wrap justify-between gap-2">
             <Button variant="outline" onClick={() => setStep('quote')} disabled={create.isPending}>

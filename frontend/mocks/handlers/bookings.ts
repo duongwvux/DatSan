@@ -127,32 +127,25 @@ function inGroup(booking: MockBooking, group: BookingGroup) {
 const ownBooking = (user: MockUser, id: string) =>
   db.bookings.find((booking) => booking.id === id && booking.memberId === user.id)
 
+/**
+ * Mock không có cổng VNPAY thật: link thanh toán đưa về lại chính trang thanh toán, và đơn được giả lập
+ * trả tiền thành công sau vài giây (bật/tắt và làm ngay ở công cụ demo).
+ */
 function paymentRequestOf(booking: MockBooking): PaymentRequest {
-  const venue = venueOfCourt(booking.courtId)!
-  const payout = venue.payout ?? {
-    bankName: 'MB Bank',
-    bankBin: '970422',
-    accountNumber: '0123456789',
-    accountHolder: 'DATSAN',
-  }
-  const amount = booking.invoice.totalAmount
-  const qr = `https://img.vietqr.io/image/${payout.bankBin}-${payout.accountNumber}-compact2.png?amount=${amount}&addInfo=${booking.bookingCode}&accountName=${encodeURIComponent(payout.accountHolder)}`
+  const status: PaymentRequest['status'] = booking.paidAt
+    ? 'PAID'
+    : booking.status === 'HOLD'
+      ? 'PENDING'
+      : 'EXPIRED'
   return {
     id: `pr-${booking.id}`,
     bookingId: booking.id,
-    amount,
+    provider: 'VNPAY',
+    amount: booking.invoice.totalAmount,
     currency: 'VND',
-    transferContent: booking.bookingCode,
-    bankName: payout.bankName,
-    accountNumber: payout.accountNumber,
-    accountHolder: payout.accountHolder,
-    qrImageUrl: qr,
-    status:
-      booking.status === 'HOLD' || booking.status === 'PAYMENT_GRACE'
-        ? 'PENDING'
-        : booking.paidAt
-          ? 'PAID'
-          : 'EXPIRED',
+    paymentUrl: status === 'PENDING' ? `/me/bookings/${booking.id}/payment?vnpay=mock` : null,
+    status,
+    resultMessage: null,
     expiresAt: booking.holdExpiresAt ?? iso(Date.now()),
     createdAt: booking.paymentRequestCreatedAt ?? booking.createdAt,
   }
@@ -337,7 +330,7 @@ export const bookingHandlers = [
         return error(
           409,
           'PAYMENT_GRACE_NO_NEW_REQUEST',
-          'Đã hết thời gian giữ chỗ, không tạo mã thanh toán mới.',
+          'Đã hết thời gian giữ chỗ, hệ thống không tạo yêu cầu thanh toán mới.',
         )
       if (booking.status !== 'HOLD') return invalidState()
       if (!booking.paymentRequestCreatedAt) {

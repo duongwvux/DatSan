@@ -12,13 +12,9 @@ datsan:
     cookie:
       secure: false
   payment:
-    sepay:
-      api-key: test-sepay-key
-    default-payout:
-      bank-bin: "970422"
-      bank-name: MB Bank
-      account-number: "0123456789"
-      account-holder: CONG TY DATSAN
+    vnpay:
+      tmn-code: TESTTMN1
+      hash-secret: TESTHASHSECRETTESTHASHSECRET1234
   jobs:
     # Test gọi thẳng service của tác vụ với thời điểm cố định.
     enabled: false

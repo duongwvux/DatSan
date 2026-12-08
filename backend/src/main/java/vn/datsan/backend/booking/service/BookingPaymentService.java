@@ -1,7 +1,6 @@
 package vn.datsan.backend.booking.service;
 
 import java.time.Instant;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -45,12 +44,6 @@ public class BookingPaymentService {
     @Transactional
     public Optional<BookingSnapshot> lockForPayment(UUID bookingId) {
         return bookings.lockById(bookingId).flatMap(booking -> snapshots.findById(booking.getId()));
-    }
-
-    /** Tìm đơn theo mã đơn (đã viết hoa) xuất hiện trong nội dung chuyển khoản. */
-    @Transactional(readOnly = true)
-    public List<UUID> findIdsByBookingCodes(Collection<String> upperCodes) {
-        return upperCodes.isEmpty() ? List.of() : bookings.findIdsByUpperBookingCodes(upperCodes);
     }
 
     /** T05/T08: HOLD/PAYMENT_GRACE → PAID, ghi paidAt và approvalDeadline. */

@@ -4,42 +4,50 @@ import java.time.Instant;
 import java.util.UUID;
 
 import vn.datsan.backend.payment.entity.PaymentRequest;
+import vn.datsan.backend.payment.entity.PaymentRequestStatus;
+import vn.datsan.backend.payment.service.VnpayResponseCodes;
 
 /**
- * Khớp {@code PaymentRequest} của frontend. Số tài khoản được trả đầy đủ vì đây là yêu cầu
- * thanh toán của chính đơn (mục 7).
+ * Khớp {@code PaymentRequest} của frontend: một lần thanh toán qua cổng VNPAY.
  *
- * @param status  PENDING khi còn nhận tiền, PAID khi đơn đã thanh toán, EXPIRED khi quá hạn
- * @param expiresAt hạn giữ chỗ 5 phút; sau mốc này giao diện ẩn mã QR
+ * @param paymentUrl    link sang trang thanh toán VNPAY; chỉ có khi {@code status} là PENDING
+ * @param status        PENDING chờ thanh toán, PAID đã trừ tiền, FAILED không thành công (thanh toán lại
+ *                      bằng yêu cầu mới), EXPIRED đã quá hạn giữ chỗ mà chưa có kết quả
+ * @param resultMessage lý do không thành công, để hiển thị khi {@code status} là FAILED
+ * @param expiresAt     hạn giữ chỗ 5 phút; quá mốc này VNPAY không cho thanh toán
  */
 public record PaymentRequestResponse(
         UUID id,
         UUID bookingId,
+        String provider,
         long amount,
         String currency,
-        String transferContent,
-        String bankName,
-        String accountNumber,
-        String accountHolder,
-        String qrImageUrl,
+        String paymentUrl,
         String status,
+        String resultMessage,
         Instant expiresAt,
         Instant createdAt
 ) {
 
-    public static PaymentRequestResponse from(PaymentRequest request, String status) {
+    public static PaymentRequestResponse from(PaymentRequest request, Instant now) {
+        String status = switch (request.getStatus()) {
+            case SUCCEEDED -> "PAID";
+            case FAILED -> "FAILED";
+            case PENDING -> now.isBefore(request.getExpiresAt()) ? "PENDING" : "EXPIRED";
+        };
+
         return new PaymentRequestResponse(
             request.getId(),
             request.getBookingId(),
+            request.getProvider(),
             request.getAmountDue().longValueExact(),
             "VND",
-            request.getTransferReference(),
-            request.getBankName(),
-            request.getAccountNumber(),
-            request.getAccountHolder(),
-            request.getQrPayload(),
+            "PENDING".equals(status) ? request.getPaymentUrl() : null,
             status,
-            request.getHoldDeadline(),
+            request.getStatus() == PaymentRequestStatus.FAILED
+                ? VnpayResponseCodes.describe(request.getResponseCode())
+                : null,
+            request.getExpiresAt(),
             request.getCreatedAt()
         );
     }

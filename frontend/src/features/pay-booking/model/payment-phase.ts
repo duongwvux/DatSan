@@ -4,8 +4,8 @@ import { secondsUntil } from '@/shared/lib'
 export type PaymentPhase = 'hold' | 'grace' | 'expired' | 'paid' | 'cancelled'
 
 /**
- * Giai đoạn thanh toán theo use-case-api.md mục 3.1: HOLD 5 phút có QR, sau đó PAYMENT_GRACE 90 giây
- * không có QR. `now ≥ hạn` coi như đã quá mốc kể cả khi tác vụ nền chưa chạy.
+ * Giai đoạn thanh toán theo use-case-api.md mục 3.1: HOLD 5 phút được thanh toán qua VNPAY, sau đó
+ * PAYMENT_GRACE 90 giây chỉ chờ kết quả, không cho thanh toán mới. `now ≥ hạn` coi như đã quá mốc kể cả khi tác vụ nền chưa chạy.
  */
 export function paymentPhase(
   booking: Pick<Booking, 'status' | 'holdExpiresAt' | 'graceExpiresAt'>,

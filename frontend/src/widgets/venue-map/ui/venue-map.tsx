@@ -27,7 +27,7 @@ export function VenueMap({ venues, className }: { venues: VenueSummary[]; classN
                 {venue.ratingAverage.toFixed(1)}
               </span>
             )}
-            <span>Từ {formatVndShort(venue.minPricePerHour)}/giờ</span>
+            {venue.minPricePerHour > 0 && <span>Từ {formatVndShort(venue.minPricePerHour)}/giờ</span>}
           </p>
           <div className="flex gap-3 pt-1 text-xs font-medium">
             <Link to={routes.venueDetail(venue.id)} className="underline underline-offset-2">

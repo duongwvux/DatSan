@@ -55,11 +55,15 @@ export function VenueCard({ venue, className }: { venue: VenueSummary; className
             <MapPin className="size-4 shrink-0" />
             <span className="line-clamp-1">{venue.address}</span>
           </p>
-          <p className="text-sm">
-            Từ{' '}
-            <span className="text-base font-bold text-primary">{formatVndShort(venue.minPricePerHour)}</span>
-            <span className="text-muted-foreground">/giờ</span>
-          </p>
+          {venue.minPricePerHour > 0 ? (
+            <p className="text-sm">
+              Từ{' '}
+              <span className="text-base font-bold text-primary">{formatVndShort(venue.minPricePerHour)}</span>
+              <span className="text-muted-foreground">/giờ</span>
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">Chưa có bảng giá</p>
+          )}
         </div>
       </Link>
     </Card>

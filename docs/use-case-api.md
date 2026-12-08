@@ -251,7 +251,7 @@ Cột "Đã có" đánh dấu endpoint đã được triển khai trên nhánh `
 | user | PATCH `/users/me` | | Sửa hồ sơ; không sửa email, vai trò, trạng thái |
 | upload | POST `/uploads` | | Người đã đăng nhập; ảnh JPEG/PNG/WebP, tài liệu PDF |
 | owner application | POST `/owner-applications`; GET `/owner-applications/me` | | Thành viên chưa là chủ sân |
-| search | GET `/venues`, `/venues/{id}`, `/venues/{id}/reviews`; GET `/sports` | | Công khai |
+| search | GET `/venues`, `/venues/{id}`, `/venues/{id}/reviews`; GET `/sports` | ✅ | Công khai |
 | booking | GET `/courts/{id}/availability?date=` | | Người đã đăng nhập (Q09) |
 | booking | POST `/booking-quotes` | | Báo giá kèm mã giảm giá, không giữ chỗ |
 | booking | POST `/bookings`; GET `/bookings?group=`; GET `/bookings/{id}` | | Thành viên; chỉ đơn của mình |
@@ -260,7 +260,7 @@ Cột "Đã có" đánh dấu endpoint đã được triển khai trên nhánh `
 | payment | GET `/payments/vnpay/ipn`; GET `/payments/vnpay/return` | | Xác thực bằng chữ ký HMAC của VNPAY, không dùng JWT |
 | refund | POST `/refunds/{id}/member-confirmations` | | Chủ đơn xác nhận đã nhận tiền |
 | notification | GET `/notifications`; PATCH `/notifications/{id}` | | Người nhận; PATCH chỉ nhận `read: true` |
-| review | POST `/bookings/{id}/reviews`; PATCH `/reviews/{id}` | | Chủ đơn hoặc tác giả (Q12) |
+| review | POST `/bookings/{id}/reviews`; PATCH `/reviews/{id}` | ✅ | Chủ đơn hoặc tác giả (Q12) |
 | owner venue | GET/PATCH `/owner/venue`; PUT `/owner/venue/payout-account` | | Chủ sân |
 | owner court | GET/POST `/owner/venue/courts`; PATCH `/owner/courts/{id}`; PUT `/owner/courts/{id}/opening-hours` | | Chủ sân; `hidden: true` để ẩn sân con |
 | owner price | GET/POST `/owner/courts/{id}/price-rules`; PATCH/DELETE `/owner/price-rules/{id}` | | Chủ sân; kiểm tra chồng lấn theo Q10 |

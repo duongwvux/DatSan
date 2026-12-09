@@ -21,6 +21,7 @@ import vn.datsan.backend.payment.config.PaymentProperties;
 import vn.datsan.backend.payment.dto.PaymentRequestResponse;
 import vn.datsan.backend.payment.entity.PaymentRequest;
 import vn.datsan.backend.payment.repository.PaymentRequestRepository;
+import vn.datsan.backend.payment.repository.PaymentTransactionRepository;
 
 /**
  * Tạo link thanh toán VNPAY cho đơn thành viên (UC-06, B-02; mục 4.3). Mỗi lần gọi là một lần thanh
@@ -35,6 +36,7 @@ public class PaymentRequestService {
 
     private final BookingPaymentService bookings;
     private final PaymentRequestRepository requests;
+    private final PaymentTransactionRepository transactions;
     private final VnpayGateway vnpay;
     private final PaymentProperties properties;
     private final Clock clock;
@@ -113,7 +115,8 @@ public class PaymentRequestService {
         PaymentRequest request = requests.findFirstByBookingIdOrderByCreatedAtDesc(bookingId)
             .orElseThrow(() -> new ResourceNotFoundException("Đơn chưa có yêu cầu thanh toán."));
 
-        return PaymentRequestResponse.from(request, clock.instant());
+        return PaymentRequestResponse.from(
+            request, transactions.findByPaymentRequestId(request.getId()).orElse(null), clock.instant());
     }
 
     /** Đơn của người khác trả 404 như không tồn tại (mục 8). */

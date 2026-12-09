@@ -149,6 +149,7 @@ public class VnpayResultService {
         if (reason != null) {
             log.warn("VNPAY payment needs refund: txnRef={}, bookingId={}, reason={}",
                 request.getTxnRef(), booking.id(), reason);
+            notifyRefundNeeded(booking, reason, request.getAmountDue().longValueExact());
             return confirmed(Outcome.REQUIRES_REVIEW, request);
         }
 
@@ -206,6 +207,32 @@ public class VnpayResultService {
                 booking.id()
             );
         }
+    }
+
+    /** Khách đã bị trừ tiền mà đơn không đổi: báo khách sẽ được hoàn, báo quản trị viên đi hoàn. */
+    private void notifyRefundNeeded(BookingSnapshot booking, PaymentReviewReason reason, long amount) {
+        String why = reason == PaymentReviewReason.DUPLICATE_PAYMENT
+            ? "Đơn " + booking.bookingCode() + " đã được thanh toán trước đó"
+            : "Khoản thanh toán cho đơn " + booking.bookingCode() + " về sau khi đơn hết hạn giữ chỗ";
+
+        if (booking.memberAccountId() != null) {
+            notifications.notify(
+                booking.memberAccountId(),
+                NotificationType.REFUND_UPDATED,
+                "Khoản thanh toán sẽ được hoàn lại",
+                why + ", nên " + vnd(amount) + " vừa trả không được ghi nhận cho đơn. Quản trị viên sẽ hoàn lại tiền cho bạn.",
+                "/me/bookings/" + booking.id(),
+                booking.id()
+            );
+        }
+
+        notifications.notifyAdmins(
+            NotificationType.SYSTEM,
+            "Có khoản thanh toán cần hoàn",
+            why + ". Cần hoàn " + vnd(amount) + " cho khách rồi ghi nhận trong mục hoàn thanh toán.",
+            "/admin/payment-reviews",
+            booking.id()
+        );
     }
 
     private static String blankToDefault(String value, String fallback) {

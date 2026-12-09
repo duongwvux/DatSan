@@ -13,6 +13,8 @@ public final class VnpayResponseCodes {
         Map.entry("11", "Đã hết thời gian chờ thanh toán."),
         Map.entry("12", "Thẻ hoặc tài khoản đang bị khóa."),
         Map.entry("13", "Nhập sai mã OTP."),
+        // Sandbox trả mã này khi khách để quá giờ trên trang VNPAY (thử ngày 09/12/2026).
+        Map.entry("15", "Đã hết thời gian chờ thanh toán."),
         Map.entry("24", "Bạn đã hủy giao dịch."),
         Map.entry("51", "Tài khoản không đủ số dư."),
         Map.entry("65", "Tài khoản đã vượt hạn mức giao dịch trong ngày."),

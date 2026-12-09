@@ -70,7 +70,7 @@ class PaymentRequestApiTest {
             .andExpect(jsonPath("$.status").value("PENDING"))
             .andExpect(jsonPath("$.resultMessage").doesNotExist())
             .andExpect(jsonPath("$.expiresAt").value(holdStart.plusSeconds(300).toString()))
-            .andExpect(jsonPath("$.paymentUrl").value(startsWith("https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?")))
+            .andExpect(jsonPath("$.paymentUrl").value(startsWith("https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html?")))
             .andExpect(jsonPath("$.paymentUrl").value(containsString("vnp_Amount=12000000")))
             .andExpect(jsonPath("$.paymentUrl").value(containsString("vnp_TmnCode=TESTTMN1")))
             .andExpect(jsonPath("$.paymentUrl").value(containsString("vnp_TxnRef=" + code)))

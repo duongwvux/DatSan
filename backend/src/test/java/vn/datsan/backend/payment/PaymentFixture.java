@@ -131,7 +131,7 @@ public class PaymentFixture {
         jdbc.update("""
             insert into payment_requests (id, booking_id, provider, txn_ref, amount_due, order_info, payment_url,
                 client_ip, created_at, expires_at, status, response_code, completed_at)
-            values (?, ?, 'VNPAY', ?, ?, 'Thanh toan', 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
+            values (?, ?, 'VNPAY', ?, ?, 'Thanh toan', 'https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html',
                 '127.0.0.1', now(), now(), 'SUCCEEDED', '00', now())
             """, request, bookingId, "FX" + request.toString().replace("-", ""), TOTAL);
         jdbc.update("""

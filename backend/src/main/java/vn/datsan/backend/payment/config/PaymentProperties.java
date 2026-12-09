@@ -27,7 +27,7 @@ public record PaymentProperties(
     public record Vnpay(
         @DefaultValue("") String tmnCode,
         @DefaultValue("") String hashSecret,
-        @DefaultValue("https://sandbox.vnpayment.vn/paymentv2/vpcpay.html") String payUrl,
+        @DefaultValue("https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html") String payUrl,
         @DefaultValue("http://localhost:5173/api/v1/payments/vnpay/return") String returnUrl
     ) {
 

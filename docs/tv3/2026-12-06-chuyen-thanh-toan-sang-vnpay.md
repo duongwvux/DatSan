@@ -63,21 +63,21 @@ Return URL cũng ghi nhận kết quả, không chỉ để hiển thị. Lý do
 
 ## Đăng ký và cấu hình VNPAY sandbox
 
-1. Đăng ký tại <https://sandbox.vnpayment.vn/devreg/>. VNPAY gửi email có **TMN code** (`vnp_TmnCode`), **Hash secret** (`vnp_HashSecret`) và tài khoản trang quản trị merchant sandbox.
+1. Đăng ký tại <https://sandbox.vnpayment.vn/devreg/> (trang này chuyển sang `pay.vnpaytest.vn`). VNPAY gửi email có **TMN code** (`vnp_TmnCode`), **Hash secret** (`vnp_HashSecret`), URL thanh toán test (`https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html`) và thẻ test. Tài liệu tích hợp: <https://sandbox.vnpaytest.vn/apis/docs/gioi-thieu/>.
 2. Đặt biến môi trường, hoặc điền vào `.env` ở thư mục gốc khi chạy `docker compose`:
 
    | Biến | Mặc định | Ý nghĩa |
    | --- | --- | --- |
    | `VNPAY_TMN_CODE` | trống | Mã website. Trống thì không tạo được link (503) và mọi kết quả gửi về bị từ chối |
    | `VNPAY_HASH_SECRET` | trống | Khóa ký HMAC. Chỉ để ở backend, không đưa ra frontend, không commit |
-   | `VNPAY_PAY_URL` | `https://sandbox.vnpayment.vn/paymentv2/vpcpay.html` | Đổi khi lên môi trường thật |
+   | `VNPAY_PAY_URL` | `https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html` | Đổi khi lên môi trường thật |
    | `VNPAY_RETURN_URL` | `${APP_PUBLIC_BASE_URL}/api/v1/payments/vnpay/return` | Thường không cần đặt, vì `/api` đã được proxy (Vite ở máy, Vercel khi deploy) chuyển sang backend |
 
-3. **IPN URL** (để VNPAY báo kết quả kể cả khi người mua đóng trình duyệt): khai báo `https://<tên miền công khai>/api/v1/payments/vnpay/ipn` trong trang quản trị merchant sandbox. Bản deploy dùng tên miền Vercel. Khi chạy ở máy cần mở đường hầm (ngrok, cloudflared) tới cổng 5173 hoặc 8080. Nếu trang quản trị không cho sửa IPN URL thì liên hệ hỗ trợ VNPAY. Chưa có IPN vẫn demo được nhờ Return URL.
+3. **IPN URL** (để VNPAY báo kết quả kể cả khi người mua đóng trình duyệt): khai báo `https://<tên miền công khai>/api/v1/payments/vnpay/ipn` với VNPAY. Email đăng ký không kèm tài khoản trang quản trị, nên gửi IPN URL cho bộ phận kỹ thuật ghi trong email. Bản deploy dùng tên miền Vercel. Khi chạy ở máy cần mở đường hầm (ngrok, cloudflared) tới cổng 5173 hoặc 8080. Chưa có IPN vẫn demo được nhờ Return URL.
 
 ### Thẻ test của VNPAY sandbox
 
-Theo tài liệu VNPAY sandbox. Nếu không dùng được, xem lại email đăng ký hoặc trang hướng dẫn của VNPAY.
+Theo email đăng ký sandbox của VNPAY.
 
 | Ngân hàng | Số thẻ | Tên chủ thẻ | Ngày phát hành | OTP |
 | --- | --- | --- | --- | --- |
@@ -85,7 +85,7 @@ Theo tài liệu VNPAY sandbox. Nếu không dùng được, xem lại email đ�
 
 ### Thử ở máy
 
-1. Chạy backend với `VNPAY_TMN_CODE` và `VNPAY_HASH_SECRET`. Chạy frontend với backend thật (`VITE_ENABLE_MOCKS=false`, xem `docs/tv5`).
+1. Chép `.env.example` thành `.env` ở thư mục gốc rồi điền `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`. `docker compose up` tự đọc `.env`. Chạy `./mvnw spring-boot:run` thì nạp trước bằng `set -a; . ../.env; set +a` (trong thư mục `backend`). Chạy frontend với backend thật (`VITE_ENABLE_MOCKS=false`, xem `docs/tv5`).
 2. Đặt sân → trang thanh toán → bấm "Thanh toán qua VNPAY" → chọn thẻ nội địa NCB, nhập thẻ test → OTP `123456`.
 3. VNPAY đưa về trang thanh toán, đơn sang `PAID` và trang tự chuyển sang chi tiết đơn.
 4. Thử thêm nhánh hủy: bấm "Hủy" trên trang VNPAY. Trang thanh toán báo "Bạn đã hủy giao dịch." và cho thanh toán lại.
@@ -113,7 +113,7 @@ Theo tài liệu VNPAY sandbox. Nếu không dùng được, xem lại email đ�
 
 ## Còn dở dang
 
-- Chưa chạy với VNPAY sandbox thật, vì cần TMN code và Hash secret của nhóm. Test dùng bộ giả lập VNPAY ký bằng khóa test.
+- ~~Chưa chạy với VNPAY sandbox thật.~~ Đã thử với sandbox thật ngày 09/12, xem [báo cáo 09/12](2026-12-09-ket-noi-vnpay-sandbox-that.md).
 - Chưa có API hoàn tiền tự động qua VNPAY. Hoàn tiền vẫn theo luồng chủ sân xác nhận, thành viên xác nhận như đặc tả. Giao dịch `REQUIRES_REVIEW` (trễ hạn, thanh toán trùng) chưa có màn hình xử lý.
 - ERD (`DatSan-ERD-v1.1-Chu-thich.md`) còn mô tả cột cũ của `payment_requests` (thông tin tài khoản nhận); cần cập nhật theo migration V5_2.
 - Chưa chạy test chung với nhánh `feature/tv2-booking-hold` (giữ chỗ, WebSocket, V6, V7). Nên chạy lại khi một trong hai PR đã vào `main`.

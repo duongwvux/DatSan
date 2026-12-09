@@ -19,7 +19,7 @@ class VnpayGatewayTest {
     private static final String SECRET = "TESTHASHSECRETTESTHASHSECRET1234";
 
     private final VnpayGateway gateway = new VnpayGateway(new PaymentProperties(
-        new PaymentProperties.Vnpay("TESTTMN1", SECRET, "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html",
+        new PaymentProperties.Vnpay("TESTTMN1", SECRET, "https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html",
             "http://localhost:5173/api/v1/payments/vnpay/return"),
         "http://localhost:5173"));
 
@@ -46,7 +46,7 @@ class VnpayGatewayTest {
             "DSAB12CD34XYZ", 120_000, "Thanh toan don dat san DSAB12CD34", "127.0.0.1",
             created, created.plusSeconds(300)));
 
-        assertThat(url).startsWith("https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?");
+        assertThat(url).startsWith("https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html?");
         Map<String, String> params = query(url);
         assertThat(params)
             .containsEntry("vnp_Version", "2.1.0")

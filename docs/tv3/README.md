@@ -6,3 +6,4 @@ TV3 phụ trách thanh toán và thông báo: thanh toán qua VNPAY, IPN/Return 
 | --- | --- | --- |
 | 05/12/2026 | [Backend thanh toán, hoàn tiền và thông báo](2026-12-05-backend-thanh-toan-hoan-tien-thong-bao.md) | `tv3-feature/payment` |
 | 06/12/2026 | [Chuyển thanh toán từ SePay/VietQR sang VNPAY sandbox](2026-12-06-chuyen-thanh-toan-sang-vnpay.md) | `tv3-feature/payment` |
+| 09/12/2026 | [Kết nối VNPAY sandbox thật](2026-12-09-ket-noi-vnpay-sandbox-that.md) | `tv3-feature/vnpay-sandbox` |

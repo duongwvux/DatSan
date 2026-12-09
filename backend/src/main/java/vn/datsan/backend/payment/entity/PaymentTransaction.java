@@ -64,6 +64,14 @@ public class PaymentTransaction {
     @Column(nullable = false)
     private Instant receivedAt;
 
+    /** Quản trị viên đã hoàn khoản REQUIRES_REVIEW này cho khách (V10). */
+    private Instant refundedAt;
+
+    private UUID refundedByAdminId;
+
+    @Column(length = 500)
+    private String refundNote;
+
     public PaymentTransaction(
             String provider,
             String gatewayTransactionRef,
@@ -94,6 +102,20 @@ public class PaymentTransaction {
 
     public boolean isSucceeded() {
         return status == PaymentTransactionStatus.SUCCEEDED;
+    }
+
+    public boolean isRefunded() {
+        return refundedAt != null;
+    }
+
+    /** Ghi nhận quản trị viên đã hoàn tiền; chỉ cho khoản REQUIRES_REVIEW chưa hoàn. */
+    public void markRefunded(UUID adminId, String note, Instant at) {
+        if (status != PaymentTransactionStatus.REQUIRES_REVIEW || refundedAt != null) {
+            throw new IllegalStateException("Transaction " + id + " cannot be refunded");
+        }
+        this.refundedByAdminId = Objects.requireNonNull(adminId, "adminId");
+        this.refundNote = Objects.requireNonNull(note, "note");
+        this.refundedAt = Objects.requireNonNull(at, "at");
     }
 
     private static String truncate(String value, int max) {

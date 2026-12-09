@@ -67,7 +67,7 @@ Hệ thống gồm 21 use case (`UC-01`…`UC-21`) và 11 đặc tả chi tiết
 - Đơn vị đặt 30 phút; mỗi đơn từ 60 đến 240 phút, trên đúng một sân con, nằm trong giờ mở cửa và không trùng khoảng chặn lịch. Không giới hạn tổng thời lượng các đơn liên tiếp.
 - Khoảng thời gian có dạng `[startAt, endAt)`.
 - Đơn phải được tạo trước giờ chơi từ 3 giờ đến 30 ngày, tính cả hai biên; áp dụng cho cả hai loại đơn.
-- Giữ chỗ (`HOLD`) 5 phút kể từ lúc tạo; sau đó thêm 90 giây chờ đối soát (`PAYMENT_GRACE`). Trong thời gian chờ đối soát không phát mã QR mới.
+- Giữ chỗ (`HOLD`) 5 phút kể từ lúc tạo; sau đó thêm 90 giây chờ đối soát (`PAYMENT_GRACE`). Trong thời gian chờ đối soát không tạo link thanh toán mới.
 - Khi `now >= holdExpiresAt` hoặc `now >= graceExpiresAt` thì coi như đã quá mốc, kể cả khi tác vụ nền chưa chạy.
 - Giá do backend tính theo từng đoạn 30 phút, áp tối đa một mã giảm giá đã được quản trị viên duyệt. Hóa đơn lưu giá tại thời điểm tạo đơn, không đổi khi bảng giá thay đổi.
 - Thành viên trong danh sách đen của địa điểm không tự đặt được sân tại địa điểm đó.
@@ -109,8 +109,8 @@ Mã T theo `Booking-State-Machine-DatSan-v3.md`. Không có API sửa trạng th
 
 Các dữ liệu này được lưu riêng, không gộp vào trạng thái đơn.
 
-- **Yêu cầu thanh toán (`PaymentRequest`):** chỉ có ở đơn thành viên; mỗi đơn một yêu cầu, số tiền bằng tổng hóa đơn, gắn tài khoản nhận tiền của địa điểm.
-- **Giao dịch (`PaymentTransaction`):** trạng thái `SUCCEEDED` hoặc `REQUIRES_REVIEW` kèm lý do `UNDERPAID`, `OVERPAID`, `LATE_PAYMENT`, `DUPLICATE_PAYMENT`, `UNMATCHED_BOOKING`. Mỗi giao dịch là duy nhất theo cặp (nhà cung cấp, mã giao dịch).
+- **Yêu cầu thanh toán (`PaymentRequest`):** chỉ có ở đơn thành viên; mỗi lần bấm thanh toán là một yêu cầu với link VNPAY riêng, số tiền bằng tổng hóa đơn. Trạng thái trả cho giao diện: `PENDING`, `PAID`, `FAILED`, `EXPIRED`, `REFUND_PENDING` (đã trừ tiền nhưng không ghi nhận cho đơn, chờ hoàn), `REFUNDED`.
+- **Giao dịch (`PaymentTransaction`):** trạng thái `SUCCEEDED` hoặc `REQUIRES_REVIEW` kèm lý do `LATE_PAYMENT` (về sau hạn đối soát) hoặc `DUPLICATE_PAYMENT` (đơn đã thanh toán trước đó). Khoản `REQUIRES_REVIEW` được báo cho thành viên và quản trị viên; quản trị viên hoàn lại cho khách rồi ghi nhận qua `POST /admin/payment-reviews/{id}/refunds`. Mỗi giao dịch là duy nhất theo cặp (nhà cung cấp, mã giao dịch).
 - **Tiền thực nhận (`OwnerReceipt`):** đơn thành viên sinh tự động từ giao dịch thành công; đơn đặt hộ Guest do chủ sân khai báo. Là cơ sở tính hoa hồng.
 - **Hoàn tiền (`Refund`):** với đơn thành viên đi qua `PENDING` → `OWNER_CONFIRMED` → `COMPLETED`, cần cả xác nhận của chủ sân và thành viên; quá `dueAt` thì ghi `escalatedAt`. Với đơn đặt hộ Guest đã thu tiền, bản ghi hoàn tiền được tạo thẳng ở `COMPLETED` cùng lúc đơn chuyển `REFUNDED`. Đơn không có khoản hoàn thì trả `refund: null`.
 
@@ -274,6 +274,7 @@ Cột "Đã có" đánh dấu endpoint đã được triển khai trên nhánh `
 | admin | GET `/admin/owner-applications?status=`, `/admin/owner-applications/{id}`; POST `/admin/owner-applications/{id}/decisions` | | Quản trị viên duyệt hồ sơ |
 | admin | GET `/admin/users`; POST `/admin/users/{id}/locks`; DELETE `/admin/users/{id}/locks` | | Quản trị viên khóa/mở tài khoản, có lý do |
 | admin refund | GET `/admin/refunds?escalated=true`; POST `/admin/refunds/{id}/resolutions` | | Quản trị viên xử lý hoàn tiền quá hạn |
+| admin payment review | GET `/admin/payment-reviews?refunded=false`; POST `/admin/payment-reviews/{transactionId}/refunds` | | Quản trị viên hoàn khoản thanh toán trễ hạn hoặc trả trùng (Q04) |
 
 Bộ lọc `group` trong lịch sử đơn của thành viên:
 

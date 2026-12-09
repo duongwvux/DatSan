@@ -23,7 +23,7 @@ ERD logic gồm **35 bảng**, chia thành **5 miền dữ liệu**. Đặt tên
 - **Owner là Member được cấp thêm quyền**: `accounts` và `account_roles`; không tạo bảng Owner Login riêng. `venues.owner_account_id` unique để tối đa 1 địa điểm/Owner.
 - **1 Venue – nhiều Court; 1 Booking – 1 Court**: `courts.venue_id` và `bookings.court_id`.
 - **Hai loại đơn**: `MEMBER_BOOKING` có `member_account_id`; `OWNER_GUEST_BOOKING` có một dòng `booking_guest_details` (họ tên, ngày sinh, điện thoại); cả hai phải có `booking_invoices`.
-- **Member trả đủ 100% qua chuyển khoản**: `payment_requests` gắn tài khoản nhận tiền `venue_payout_accounts` và `payment_transactions`; Owner–Guest **không** có yêu cầu thanh toán lúc tạo, nhưng có thể có `owner_receipts` (tiền thực thu).
+- **Member trả đủ 100% qua cổng VNPAY** (cập nhật 09/12/2026, trước đây là chuyển khoản VietQR): mỗi lần bấm thanh toán là một `payment_requests`, giao dịch cổng báo về là `payment_transactions`; tiền về tài khoản merchant của nền tảng; Owner–Guest **không** có yêu cầu thanh toán lúc tạo, nhưng có thể có `owner_receipts` (tiền thực thu).
 - **Tách Booking, Invoice, Payment, Receipt, Refund**: trạng thái `PAID` không được đồng nhất với Owner thực thu của Owner–Guest; hoa hồng 30% dùng **tiền thực nhận**, không dùng tổng hóa đơn.
 - **REGISTER là bước điền form** trong State Machine; bản thiết kế **không lưu Booking ở trạng thái REGISTER** khi chưa xác nhận. Member tạo bản ghi ở HOLD; Owner–Guest tạo bản ghi ở CONFIRMED. Nếu cần lưu draft, phải bổ sung chính sách và bảng nháp.
 - **HOLD/PAYMENT_GRACE/PAID/CONFIRMED chiếm sân**; `EXPIRED/CANCELLED/REFUNDED` giải phóng. `CONFIRMED → REFUNDED` trực tiếp chỉ áp dụng Owner–Guest đã thực hoàn.
@@ -57,7 +57,7 @@ Bảng này giúp đọc các tên tiếng Anh xuất hiện trong Mermaid/DBML.
 | Đặt sân & Ưu đãi | `booking_guest_details` | Thông tin Guest do Owner đặt hộ |
 | Đặt sân & Ưu đãi | `booking_invoices` | Hóa đơn tính tiền đơn |
 | Đặt sân & Ưu đãi | `booking_status_events` | Lịch sử thay đổi trạng thái đơn |
-| Thanh toán & Hoa hồng | `payment_requests` | Yêu cầu thanh toán 100%/QR |
+| Thanh toán & Hoa hồng | `payment_requests` | Một lần thanh toán 100% qua VNPAY |
 | Thanh toán & Hoa hồng | `payment_transactions` | Bản ghi giao dịch cổng thanh toán |
 | Thanh toán & Hoa hồng | `owner_receipts` | Sổ tiền Owner thực nhận |
 | Thanh toán & Hoa hồng | `refunds` | Nghĩa vụ và tiến độ hoàn tiền |
@@ -189,8 +189,8 @@ erDiagram
     ACCOUNTS ||--o{ BOOKINGS : links
     BOOKINGS ||--o| BOOKING_GUEST_DETAILS : guest_snapshot
     BOOKINGS ||--o| BOOKING_INVOICES : billed
-    BOOKINGS ||--o| PAYMENT_REQUESTS : payment_request
-    PAYMENT_REQUESTS ||--o{ PAYMENT_TRANSACTIONS : gateway_transactions
+    BOOKINGS ||--o{ PAYMENT_REQUESTS : payment_attempts
+    PAYMENT_REQUESTS ||--o| PAYMENT_TRANSACTIONS : gateway_transaction
     BOOKINGS ||--o{ OWNER_RECEIPTS : actual_receipts
     BOOKINGS ||--o| REFUNDS : may_refund
     VENUES ||--o{ COMMISSION_STATEMENTS : monthly_statements
@@ -209,7 +209,7 @@ erDiagram
 | `VENUES → COURTS → BOOKINGS` | Venue có nhiều sân con; mỗi Booking chỉ thuộc một sân con và một khung thời gian. |
 | `BOOKINGS → BOOKING_GUEST_DETAILS` | Chỉ Owner–Guest Booking cần bộ dữ liệu Guest riêng (họ tên, ngày sinh, số điện thoại). |
 | `BOOKINGS → BOOKING_INVOICES` | Hóa đơn giữ số tiền đã chốt; theo quy tắc nghiệp vụ, Booking được tạo phải có hóa đơn. |
-| `BOOKINGS → PAYMENT_REQUESTS → PAYMENT_TRANSACTIONS` | Member Booking tạo yêu cầu chuyển khoản đủ 100%; cổng thanh toán cung cấp giao dịch để đối soát. |
+| `BOOKINGS → PAYMENT_REQUESTS → PAYMENT_TRANSACTIONS` | Member Booking có một hoặc nhiều lần thanh toán qua VNPAY (lần trước hủy thì thanh toán lại); mỗi lần có tối đa một giao dịch cổng báo trừ tiền. |
 | `BOOKINGS → OWNER_RECEIPTS` | Lưu các khoản Owner nhận thực tế, kể cả Owner thu trực tiếp từ Guest. |
 | `BOOKINGS → REFUNDS → FILES` | Khi có hoàn tiền, Refund ghi nghĩa vụ, kết quả và tùy chọn chứng từ FILES. |
 | `VENUES → COMMISSION_STATEMENTS → COMMISSION_LINES` | Tính phí nền tảng theo Venue/kỳ; từng dòng phí dẫn về Booking đủ điều kiện. |
@@ -538,24 +538,34 @@ erDiagram
     PAYMENT_REQUESTS {
         uuid id PK
         uuid booking_id FK
-        uuid payout_account_id FK
-        varchar provider_request_ref
-        varchar_120 transfer_reference
+        varchar_30 provider
+        varchar_100 txn_ref
         decimal amount_due
-        text qr_payload
+        varchar_255 order_info
+        varchar_2048 payment_url
+        varchar_45 client_ip
         timestamptz created_at
-        timestamptz hold_deadline
-        timestamptz grace_deadline
+        timestamptz expires_at
+        varchar_20 status
+        varchar_10 response_code
+        timestamptz completed_at
     }
     PAYMENT_TRANSACTIONS {
         uuid id PK
-        uuid payment_request_id FK
+        varchar_30 provider
         varchar_160 gateway_transaction_ref
+        uuid payment_request_id FK
+        uuid booking_id FK
         decimal amount
         varchar_30 status
+        varchar_30 review_reason
+        varchar_20 bank_code
+        varchar_255 bank_transaction_no
         timestamptz gateway_occurred_at
-        timestamptz verified_at
-        text raw_reference
+        timestamptz received_at
+        timestamptz refunded_at
+        uuid refunded_by_admin_id FK
+        varchar_500 refund_note
     }
     OWNER_RECEIPTS {
         uuid id PK
@@ -617,8 +627,8 @@ erDiagram
     ACCOUNTS ||--o| VENUES : owns
     ACCOUNTS ||--o{ BOOKINGS : links
     BOOKINGS ||--o| BOOKING_INVOICES : billed
-    BOOKINGS ||--o| PAYMENT_REQUESTS : payment_request
-    PAYMENT_REQUESTS ||--o{ PAYMENT_TRANSACTIONS : gateway_transactions
+    BOOKINGS ||--o{ PAYMENT_REQUESTS : payment_attempts
+    PAYMENT_REQUESTS ||--o| PAYMENT_TRANSACTIONS : gateway_transaction
     BOOKINGS ||--o{ OWNER_RECEIPTS : actual_receipts
     PAYMENT_TRANSACTIONS ||--o| OWNER_RECEIPTS : links
     ACCOUNTS ||--o{ OWNER_RECEIPTS : links
@@ -1115,37 +1125,47 @@ Ghi lại trạng thái cũ/mới, tác nhân và lý do, kể cả chuyển tr�
 
 ### 3.4. Finance / Refund / Commission
 
-#### `payment_requests` — Yêu cầu/QR chuyển khoản
+#### `payment_requests` — Một lần thanh toán qua VNPAY
 
-Tối đa một yêu cầu trả tiền tại bước tạo Member Booking; grace chỉ đối soát giao dịch cũ.
-
-| Cột | Kiểu | Ràng buộc | Mô tả / tham chiếu |
-|---|---|---|---|
-| `id` | `uuid` | PK, NN | Định danh một yêu cầu thanh toán/QR của Member Booking. |
-| `booking_id` | `uuid` | FK, NN, UQ | Booking cần thanh toán; tham chiếu bookings.id, tối đa một Payment Request/Booking. (→ `bookings.id`). |
-| `payout_account_id` | `uuid` | FK, NN | Tài khoản ngân hàng Owner nhận tiền được chọn cho yêu cầu; tham chiếu venue_payout_accounts.id. (→ `venue_payout_accounts.id`). |
-| `provider_request_ref` | `varchar(150)` | UQ | Mã yêu cầu do nhà cung cấp thanh toán trả về (nếu có). |
-| `transfer_reference` | `varchar(120)` | NN, UQ | Nội dung/mã tham chiếu chuyển khoản duy nhất để nhận diện giao dịch. |
-| `amount_due` | `decimal(18,2)` | NN | Số tiền phải chuyển cho yêu cầu, bằng 100% booking_invoices.total_amount. |
-| `qr_payload` | `text` | — | Dữ liệu QR phục vụ chuyển khoản; không phải bằng chứng đã nhận tiền. |
-| `created_at` | `timestamptz` | NN | Thời điểm yêu cầu thanh toán được tạo. |
-| `hold_deadline` | `timestamptz` | NN | Hạn 5 phút giữ chỗ kể từ khi xác nhận đặt sân. |
-| `grace_deadline` | `timestamptz` | NN | Hạn bổ sung 90 giây chỉ để chờ xác nhận giao dịch đang xử lý, không cấp QR mới. |
-
-#### `payment_transactions` — Giao dịch Gateway đã đối soát
-
-Bản ghi giao dịch chuyển khoản Member, hỗ trợ xử lý callback không trùng.
+Cập nhật 09/12/2026 theo migration `V5_2` (trước đây là yêu cầu chuyển khoản VietQR, mỗi đơn một yêu cầu). Mỗi lần thành viên bấm "Thanh toán qua VNPAY" là một dòng; giao dịch bị hủy hoặc lỗi thì thanh toán lại bằng dòng mới. Trong 90 giây chờ đối soát không tạo lần thanh toán mới.
 
 | Cột | Kiểu | Ràng buộc | Mô tả / tham chiếu |
 |---|---|---|---|
-| `id` | `uuid` | PK, NN | Định danh bản ghi giao dịch được cổng thanh toán/đối soát ghi nhận. |
-| `payment_request_id` | `uuid` | FK, NN | Yêu cầu thanh toán gốc của giao dịch; tham chiếu payment_requests.id. (→ `payment_requests.id`). |
-| `gateway_transaction_ref` | `varchar(160)` | NN, UQ | Mã giao dịch duy nhất từ nhà cung cấp, dùng chống xử lý webhook lặp. |
-| `amount` | `decimal(18,2)` | NN | Số tiền giao dịch thực tế được cổng thanh toán ghi nhận. |
-| `status` | `varchar(30)` | NN | Kết quả/tiến trình xác thực giao dịch từ nhà cung cấp, không phải bookings.status. |
-| `gateway_occurred_at` | `timestamptz` | — | Thời điểm giao dịch xảy ra theo nguồn thanh toán. |
-| `verified_at` | `timestamptz` | — | Thời điểm DatSan xác minh/đối soát kết quả giao dịch. |
-| `raw_reference` | `text` | — | Mã/nội dung tham chiếu gốc để điều tra đối soát; không phải payload đầy đủ nếu chứa dữ liệu nhạy cảm. |
+| `id` | `uuid` | PK, NN | Định danh một lần thanh toán. |
+| `booking_id` | `uuid` | FK, NN | Đơn cần thanh toán (→ `bookings.id`). Một đơn có thể có nhiều lần thanh toán; đơn chỉ chuyển `PAID` một lần. |
+| `provider` | `varchar(30)` | NN | Cổng thanh toán, hiện là `VNPAY`. |
+| `txn_ref` | `varchar(100)` | NN, UQ (`provider`, `txn_ref`) | `vnp_TxnRef`: mã đơn + 8 ký tự ngẫu nhiên. |
+| `amount_due` | `decimal(18,2)` | NN, > 0 | Bằng 100% `booking_invoices.total_amount`; nằm trong link đã ký nên kết quả báo sai số tiền bị từ chối. |
+| `order_info` | `varchar(255)` | NN | `vnp_OrderInfo`. |
+| `payment_url` | `varchar(2048)` | NN | Link VNPAY đã ký HMAC-SHA512; chỉ trả cho người dùng khi còn `PENDING`. |
+| `client_ip` | `varchar(45)` | NN | `vnp_IpAddr`. |
+| `created_at` | `timestamptz` | NN | Thời điểm tạo. |
+| `expires_at` | `timestamptz` | NN | `vnp_ExpireDate`, bằng hạn giữ chỗ 5 phút của đơn. |
+| `status` | `varchar(20)` | NN | `PENDING`, `SUCCEEDED` (cổng báo trừ tiền), `FAILED` (hủy, lỗi, hết giờ). |
+| `response_code` | `varchar(10)` | — | `vnp_ResponseCode` cổng trả về, ví dụ `00`, `24` khách hủy, `15` hết giờ. |
+| `completed_at` | `timestamptz` | — | Thời điểm nhận kết quả. |
+
+#### `payment_transactions` — Giao dịch cổng báo trừ tiền
+
+Một dòng cho mỗi lần thanh toán mà cổng báo trừ tiền thành công (IPN hoặc Return URL). Kết quả báo lặp không ghi hai lần.
+
+| Cột | Kiểu | Ràng buộc | Mô tả / tham chiếu |
+|---|---|---|---|
+| `id` | `uuid` | PK, NN | Định danh giao dịch. |
+| `provider` | `varchar(30)` | NN | Cổng thanh toán. |
+| `gateway_transaction_ref` | `varchar(160)` | NN, UQ (`provider`, `gateway_transaction_ref`) | `vnp_TransactionNo`. |
+| `payment_request_id` | `uuid` | FK, NN, UQ | Lần thanh toán gốc (→ `payment_requests.id`). |
+| `booking_id` | `uuid` | FK, NN | Đơn (→ `bookings.id`). Mỗi đơn tối đa một giao dịch `SUCCEEDED` (chỉ mục riêng PostgreSQL). |
+| `amount` | `decimal(18,2)` | NN | Số tiền cổng báo đã trừ. |
+| `status` | `varchar(30)` | NN | `SUCCEEDED` (đơn chuyển `PAID`) hoặc `REQUIRES_REVIEW` (đã trừ tiền nhưng không ghi nhận cho đơn, phải hoàn). |
+| `review_reason` | `varchar(30)` | — | Bắt buộc khi `REQUIRES_REVIEW`: `LATE_PAYMENT` (về sau hạn đối soát) hoặc `DUPLICATE_PAYMENT` (đơn đã thanh toán trước đó). |
+| `bank_code` | `varchar(20)` | — | `vnp_BankCode`. |
+| `bank_transaction_no` | `varchar(255)` | — | `vnp_BankTranNo`. |
+| `gateway_occurred_at` | `timestamptz` | — | `vnp_PayDate`, giờ phía cổng; chỉ để đối chiếu. |
+| `received_at` | `timestamptz` | NN | Giờ backend nhận kết quả hợp lệ; dùng để so với hạn đối soát (Q05). |
+| `refunded_at` | `timestamptz` | — | Quản trị viên đã hoàn khoản `REQUIRES_REVIEW` (migration `V10`). |
+| `refunded_by_admin_id` | `uuid` | FK | Quản trị viên ghi nhận hoàn (→ `users.id`). |
+| `refund_note` | `varchar(500)` | — | Cách đã hoàn, ví dụ mã giao dịch chuyển trả. Ba cột hoàn tiền cùng có hoặc cùng trống. |
 
 #### `owner_receipts` — Khoản Owner thực thu
 
@@ -1155,9 +1175,9 @@ Sổ khoản thực nhận: Member qua Gateway hoặc Owner nhập cho Owner–G
 |---|---|---|---|
 | `id` | `uuid` | PK, NN | Định danh một khoản tiền Owner thực nhận. |
 | `booking_id` | `uuid` | FK, NN | Booking phát sinh khoản thu này; tham chiếu bookings.id. (→ `bookings.id`). |
-| `payment_transaction_id` | `uuid` | FK, UQ | Giao dịch chuyển khoản tương ứng nếu thu từ Member qua Gateway; có thể trống khi Owner tự ghi nhận. (→ `payment_transactions.id`). |
+| `payment_transaction_id` | `uuid` | FK, UQ | Giao dịch cổng tương ứng nếu thu từ Member qua cổng thanh toán; có thể trống khi Owner tự ghi nhận. (→ `payment_transactions.id`). |
 | `recorded_by_account_id` | `uuid` | FK | Tài khoản đã ghi nhận khoản thu, ví dụ Owner hoặc tác vụ hệ thống. (→ `accounts.id`). |
-| `source` | `varchar(30)` | NN | Nguồn khoản thu: GATEWAY_TRANSFER hoặc OWNER_RECORDED. |
+| `source` | `varchar(30)` | NN | Nguồn khoản thu: `GATEWAY_PAYMENT` (thanh toán qua cổng; trước `V5_2` là `GATEWAY_TRANSFER`) hoặc `OWNER_RECORDED`. |
 | `amount_received` | `decimal(18,2)` | NN | Số tiền Owner thực tế nhận được, không mặc định bằng hóa đơn. |
 | `received_at` | `timestamptz` | NN | Thời điểm Owner nhận tiền, dùng tính hoa hồng và đối soát. |
 | `note` | `text` | — | Ghi chú hoặc mã chứng từ khoản thu. |
@@ -1340,7 +1360,7 @@ Lưu lịch sử thông báo cho Member/Owner; OPEN-05 chưa bật quyền Admin
 | DR-06 | 1–4h/đơn, step 30 phút, cửa sổ trước 3h–30 ngày | Validator server + CHECK `ends_at > starts_at`; quy tắc thời gian server | BR-BKG-02/03 |
 | DR-07 | Hạn mức hai `CONFIRMED` theo ngày tạo | Transaction serializable/advisory lock trên (member_id, local_creation_date) khi PAID→CONFIRMED | BR-BKG-05/14 |
 | DR-08 | Member thanh toán đủ 100% mới `PAID` | Payment request = invoice total; verify transaction, idempotent gateway ref | BR-PAY-01–09 |
-| DR-09 | Grace 90 giây chỉ kiểm tra QR/giao dịch cũ | UNIQUE `payment_requests.booking_id`; không tạo payment request mới trong grace | BR-PAY-02/03 |
+| DR-09 | Grace 90 giây chỉ chờ kết quả của lần thanh toán đã mở | Backend từ chối tạo `payment_requests` mới khi đơn ở `PAYMENT_GRACE` (409 `PAYMENT_GRACE_NO_NEW_REQUEST`) | BR-PAY-02/03 |
 | DR-10 | Hủy/hoàn theo hai luồng khác nhau | `refunds` lưu reason, amount, SLA, xác nhận; Owner–Guest refunded trực tiếp yêu cầu đã thực hoàn | BR-CAN-05/06, BR-REF-01–06 |
 | DR-11 | `REFUNDED`/`CANCELLED`/`EXPIRED` nhả lịch | Đồng bộ DB transaction booking status; không cần xóa Booking lịch sử | BR-BKG-09 |
 | DR-12 | Mã giảm giá tối đa 1/đơn; mã dùng một lần | `bookings.discount_code_id` nullable+unique; không thu hồi mã khi Cancelled | BR-BKG-07 |
@@ -1348,7 +1368,7 @@ Lưu lịch sử thông báo cho Member/Owner; OPEN-05 chưa bật quyền Admin
 | DR-14 | Commission = 30% * actual_received khi COMPLETED/NO_SHOW | `owner_receipts` & `refunds` → `commission_lines` snapshot; sao kê theo Venue/tháng | BR-END-05–07 |
 | DR-15 | Nội dung công khai phải được Admin duyệt, thông báo tối đa 3 tháng | Approval fields, thời gian công khai | BR-VEN-02/03 |
 | DR-16 | Review chỉ từ Member Booking COMPLETED, rating 1–5 | Service check và CHECK rating; UNIQUE `reviews.booking_id` là đề xuất | BR-END-08 |
-| DR-17 | Tiền Member chuyển đúng tài khoản Owner thuộc Venue | `payment_requests.payout_account_id` gắn `venue_payout_accounts` theo Venue, tạo snapshot để giữ lịch sử | BR-PAY-07 |
+| DR-17 | ~~Tiền Member chuyển đúng tài khoản Owner thuộc Venue~~ Bỏ từ 06/12/2026: tiền qua VNPAY về tài khoản merchant của nền tảng (R07, Q16); `venue_payout_accounts` chỉ dùng khi nền tảng chuyển tiền cho chủ sân | — | BR-PAY-07 |
 | DR-18 | Bằng chứng hồ sơ, hoàn tiền, báo cáo cần lưu audit | `files` + link tables, `booking_status_events` | UC-04/09/20 |
 
 ### 4.1. Ví dụ khóa chống trùng lịch (PostgreSQL — [THIẾT KẾ ĐỀ XUẤT])
@@ -1381,8 +1401,8 @@ WHERE member_account_id = :member_id AND booking_type = 'MEMBER_BOOKING'
 ### 4.3. Snapshot và tiền thực nhận
 
 - `booking_invoices` giữ **giá đã chốt**; thay đổi giá Court hoặc mã giảm không làm thay đổi hóa đơn Booking cũ.
-- `venue_payout_accounts` là tài khoản Owner thực tế nhận tiền theo Venue; dữ liệu ngân hàng trong `owner_applications` chỉ là hồ sơ xét duyệt. `payment_requests.payout_account_id` cố định tài khoản nhận của từng Booking để bảo toàn lịch sử.
-- `payment_requests` chỉ tồn tại với `MEMBER_BOOKING`. `payment_transactions` lưu xác thực chuyển khoản, **không thể tự cập nhật Booking status** nếu thiếu điều kiện thời gian.
+- `venue_payout_accounts` là tài khoản Owner thực tế nhận tiền theo Venue; dữ liệu ngân hàng trong `owner_applications` chỉ là hồ sơ xét duyệt. Từ khi chuyển sang VNPAY, `payment_requests` không còn gắn tài khoản nhận.
+- `payment_requests` chỉ tồn tại với `MEMBER_BOOKING`. `payment_transactions` lưu giao dịch cổng báo trừ tiền, **không thể tự cập nhật Booking status** nếu thiếu điều kiện thời gian; khi đó lưu `REQUIRES_REVIEW` để quản trị viên hoàn.
 - `owner_receipts` lưu **tiền Owner thực nhận**; với Member nên sinh một receipt từ giao dịch Gateway thành công, với Owner–Guest Owner khai báo thực thu. Không suy ra thực thu từ `booking_invoices.total_amount`.
 - `refunds` không đồng nghĩa chỉ có dòng tiền **thuần**: báo cáo doanh thu tính từ các receipt đã nhận và khoản thực hoàn. Công thức tính thu ròng và các trường hợp điều chỉnh kỳ sau vẫn là **[OPEN — tài chính]**.
 - `commission_lines` ghi snapshot để đối soát. Một Owner–Guest Booking COMPLETED với thực thu 0 phải có phí 0, kể cả hóa đơn có tổng tiền > 0.

@@ -12,8 +12,12 @@ export interface PaymentRequest {
   currency: 'VND'
   /** Link sang trang thanh toán VNPAY; chỉ có khi status là PENDING. */
   paymentUrl: string | null
-  status: 'PENDING' | 'PAID' | 'FAILED' | 'EXPIRED'
-  /** Lý do không thành công (khách hủy, thẻ lỗi…) khi status là FAILED. */
+  /**
+   * REFUND_PENDING: đã trừ tiền nhưng không ghi nhận cho đơn (về sau hạn giữ chỗ hoặc đơn đã thanh toán
+   * trước đó), đang chờ quản trị viên hoàn. REFUNDED: khoản đó đã được hoàn.
+   */
+  status: 'PENDING' | 'PAID' | 'FAILED' | 'EXPIRED' | 'REFUND_PENDING' | 'REFUNDED'
+  /** Giải thích khi status là FAILED (khách hủy, thẻ lỗi…), REFUND_PENDING hoặc REFUNDED. */
   resultMessage: string | null
   /** = holdExpiresAt của đơn; quá mốc này VNPAY không cho thanh toán. */
   expiresAt: IsoDateTime

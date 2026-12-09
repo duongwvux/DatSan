@@ -11,12 +11,15 @@ import java.util.UUID;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
 import vn.datsan.backend.common.exception.ApiException;
+import vn.datsan.backend.common.exception.ResourceNotFoundException;
 import vn.datsan.backend.user.entity.Gender;
 import vn.datsan.backend.user.entity.Role;
 import vn.datsan.backend.user.entity.User;
@@ -49,6 +52,44 @@ public class UserAccountService {
     @Transactional(readOnly = true)
     public Optional<User> findByEmail(String email) {
         return users.findByNormalizedEmail(EmailNormalizer.normalize(email));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<User> findByAccountCode(String accountCode) {
+        if (accountCode == null || accountCode.isBlank()) {
+            return Optional.empty();
+        }
+        return users.findByAccountCode(accountCode.trim().toUpperCase(Locale.ROOT));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<User> search(String query, Pageable pageable) {
+        String trimmed = query == null || query.isBlank() ? null : query.trim();
+        return users.search(trimmed, pageable);
+    }
+
+    @Transactional
+    public User grantRole(UUID userId, Role role) {
+        User user = users.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng."));
+        user.grantRole(role, clock.instant());
+        return user;
+    }
+
+    @Transactional
+    public User lockAccount(UUID userId, String reason) {
+        User user = users.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng."));
+        user.lock(reason, clock.instant());
+        return user;
+    }
+
+    @Transactional
+    public User unlockAccount(UUID userId) {
+        User user = users.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng."));
+        user.unlock(clock.instant());
+        return user;
     }
 
     /**
@@ -113,6 +154,8 @@ public class UserAccountService {
             phone,
             now
         );
+        user.assignAccountCode("TK" + user.getId().toString().replace("-", "")
+            .substring(0, 8).toUpperCase(Locale.ROOT), now);
 
         if (avatarUrl != null) {
             user.changeAvatarUrl(avatarUrl, now);

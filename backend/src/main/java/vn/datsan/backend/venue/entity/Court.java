@@ -50,4 +50,20 @@ public class Court {
         this.status = CourtStatus.ACTIVE;
         this.createdAt = createdAt;
     }
+
+    public boolean isHidden() {
+        return status == CourtStatus.HIDDEN;
+    }
+
+    public void update(String courtName, UUID sportId, Boolean hidden) {
+        if (courtName != null) {
+            this.courtName = courtName;
+        }
+        if (sportId != null) {
+            this.sportId = sportId;
+        }
+        if (hidden != null) {
+            this.status = hidden ? CourtStatus.HIDDEN : CourtStatus.ACTIVE;
+        }
+    }
 }

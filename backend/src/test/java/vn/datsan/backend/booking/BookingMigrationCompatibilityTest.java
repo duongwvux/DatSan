@@ -16,12 +16,17 @@ class BookingMigrationCompatibilityTest {
 
     @Test
     void appliesMissingBookingMigrationsAfterMainV9WithoutRenumbering() throws Exception {
-        // Reproduce main before the TV2 merge: V8/V9 exist but V6/V7 do not.
+        // Reproduce main before the TV2 merge: V1-V5, V8, V9 exist; V6/V7 and post-V9 migrations do not.
         var bookingFiles = Set.of("V6__member_booking_checkout.sql", "V7__owner_booking_requests.sql");
+        int deferredMigrations = 0;
         try (var files = Files.list(Path.of("src/main/resources/db/migration"))) {
             for (Path file : files.filter(p -> p.toString().endsWith(".sql")).toList()) {
-                if (!bookingFiles.contains(file.getFileName().toString())) {
+                String name = file.getFileName().toString();
+                int majorVersion = Integer.parseInt(name.substring(1, name.indexOf('_')));
+                if (!bookingFiles.contains(name) && majorVersion <= 9) {
                     Files.copy(file, mainMigrations.resolve(file.getFileName()));
+                } else {
+                    deferredMigrations++;
                 }
             }
         }
@@ -38,7 +43,7 @@ class BookingMigrationCompatibilityTest {
                 .locations("classpath:db/migration", "classpath:db/vendor/h2")
                 .outOfOrder(Boolean.parseBoolean(properties.getProperty("spring.flyway.out-of-order")))
                 .load();
-        assertEquals(2, merged.migrate().migrationsExecuted);
+        assertEquals(deferredMigrations, merged.migrate().migrationsExecuted);
         merged.validate();
         assertEquals(0, merged.migrate().migrationsExecuted, "Restart must not replay applied V6/V7");
         try (var connection = merged.getConfiguration().getDataSource().getConnection();

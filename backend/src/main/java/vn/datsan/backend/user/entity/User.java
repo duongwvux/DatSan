@@ -29,6 +29,9 @@ public class User {
     @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
 
+    @Column(name = "account_code", length = 40)
+    private String accountCode;
+
     @Column(name = "full_name", nullable = false, length = 100)
     private String fullName;
 
@@ -64,6 +67,12 @@ public class User {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private UserStatus status;
+
+    @Column(name = "lock_reason", length = 500)
+    private String lockReason;
+
+    @Column(name = "locked_at")
+    private Instant lockedAt;
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(
@@ -149,13 +158,26 @@ public class User {
         }
     }
 
-    public void lock(Instant now) {
-        this.status = UserStatus.LOCKED;
+    public void assignAccountCode(String accountCode, Instant now) {
+        this.accountCode = requireText(accountCode, "accountCode");
         this.updatedAt = Objects.requireNonNull(now, "now");
+    }
+
+    public void lock(Instant now) {
+        lock(null, now);
+    }
+
+    public void lock(String reason, Instant now) {
+        this.status = UserStatus.LOCKED;
+        this.lockReason = reason;
+        this.lockedAt = Objects.requireNonNull(now, "now");
+        this.updatedAt = this.lockedAt;
     }
 
     public void unlock(Instant now) {
         this.status = UserStatus.ACTIVE;
+        this.lockReason = null;
+        this.lockedAt = null;
         this.updatedAt = Objects.requireNonNull(now, "now");
     }
 

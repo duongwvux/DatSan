@@ -108,7 +108,7 @@ Phạm vi: 21 use case theo `use-case-api.md` mục 1 (bắt buộc G1–G6, nê
 ### Tuần 4 (19/10 – 25/10): Chức năng lõi, phần 2 + ghép luồng
 
 - [ ] **TV1:** trang chi tiết sân; ghép component chọn khung giờ của TV2 vào trang
-- [ ] **TV2:** WebSocket STOMP phát sự kiện khi khung giờ đổi trạng thái (topic `/topic/courts/{id}/{date}`); `@Scheduled` tự hủy đơn HOLD quá hạn; frontend subscribe để lịch tự cập nhật
+- [x] **TV2:** WebSocket STOMP phát sự kiện khi khung giờ đổi trạng thái (topic `/topic/courts/{id}/{date}`); `@Scheduled` xử lý đơn HOLD quá hạn qua PAYMENT_GRACE rồi EXPIRED; frontend subscribe để lịch tự cập nhật. [API xử lý đơn cho giao diện chủ sân](../backend/src/main/java/vn/datsan/backend/booking/controller/OwnerBookingController.java) và [kiểm thử tích hợp](../backend/src/test/java/vn/datsan/backend/booking/OwnerBookingApiTest.java).
 - [ ] **TV3:** màn hình thanh toán QR có đếm ngược; nhận sự kiện "đã thanh toán" qua WebSocket (dùng hạ tầng của TV2) để tự chuyển trang
 - [ ] **TV4:** API và giao diện lịch đặt dạng tuần cho chủ sân; xác nhận/hủy đơn thủ công _(v3: duyệt/từ chối đơn PAID, đặt hộ Guest, chốt COMPLETED/NO_SHOW — lõi chuyển trạng thái do TV2)_
 - [ ] **TV5:** điều phối ghép nối, review PR; viết test tích hợp luồng đặt – thanh toán bằng Testcontainers + MockMvc
@@ -126,7 +126,7 @@ Phạm vi: 21 use case theo `use-case-api.md` mục 1 (bắt buộc G1–G6, nê
 ### Tuần 6 (2/11 – 8/11): Hoàn thiện tính năng
 
 - [ ] **TV1:** PWA bằng vite-plugin-pwa (cài được lên điện thoại), tối ưu giao diện mobile
-- [ ] **TV2:** kiểm thử tải bằng k6: 100 request đồng thời vào cùng một khung giờ, chứng minh chỉ đúng 1 đơn thành công; bật virtual threads (`spring.threads.virtual.enabled=true`) và so sánh thông lượng trước/sau
+- [x] **TV2:** kiểm thử tải bằng k6: 100 request đồng thời vào cùng một khung giờ, chứng minh chỉ đúng 1 đơn thành công; bật virtual threads (`spring.threads.virtual.enabled=true`) và so sánh thông lượng trước/sau. [Báo cáo và bằng chứng chạy ngày 08/12/2026](tv2-week6-load-test.md).
 - [ ] **TV3:** email nhắc lịch bằng Spring Mail (`@Scheduled` quét đơn sắp diễn ra); thông báo trong app khi đơn đổi trạng thái
 - [ ] **TV4:** trang admin: duyệt chủ sân mới, khóa tài khoản, danh sách hoàn tiền. ~~Xử lý khiếu nại~~ _(ngoài phạm vi từ 14/11, xem mục 11 `use-case-api.md`)_
 - [ ] **TV5:** ~~realtime cho ghép kèo~~ _(ngoài phạm vi từ 14/11, xem mục 11 `use-case-api.md`)_; giới hạn tần suất request bằng Bucket4j; rà soát Bean Validation và cấu hình CORS

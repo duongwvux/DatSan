@@ -1,4 +1,7 @@
 spring:
+  threads:
+    virtual:
+      enabled: true
   application:
     name: backend
   datasource:
@@ -7,6 +10,9 @@ spring:
     password: ${DB_PASSWORD:datsan}
   flyway:
     locations: classpath:db/migration,classpath:db/vendor/{vendor}
+    # Main may already have V8/V9 while TV2's V6/V7 arrive in this merge.
+    # Keep applied migration identities and allow these missing versions to run.
+    out-of-order: true
   jpa:
     open-in-view: false
     hibernate:

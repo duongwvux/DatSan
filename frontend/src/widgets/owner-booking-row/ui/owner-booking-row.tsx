@@ -49,7 +49,7 @@ export function OwnerBookingRow({
           <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
             <span>
               {person?.fullName}
-              {booking.member && ` · ${booking.member.accountCode}`}
+              {booking.member?.accountCode && ` · ${booking.member.accountCode}`}
             </span>
             {person?.phone && (
               <a href={`tel:${person.phone}`} className="inline-flex items-center gap-1 hover:underline">

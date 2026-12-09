@@ -1,6 +1,7 @@
 package vn.datsan.backend.booking.service;
 
 import java.time.Duration;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -31,8 +32,10 @@ public class CourtAvailabilityService {
 
     private final CourtScheduleRepository schedule;
     private final BookingRepository bookings;
+    private final BookingHoldExpiry expiry;
+    private final Clock clock;
 
-    @Transactional(readOnly = true)
+    @Transactional
     public CourtAvailability forDate(UUID courtId, LocalDate date) {
         Hours hours = schedule.hoursForDay(courtId, date.getDayOfWeek().getValue())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sân con."));
@@ -40,6 +43,9 @@ public class CourtAvailabilityService {
         int firstHour = hours.open() ? Math.min(5, hours.opensAt().getHour()) : 5;
         Instant first = date.atTime(firstHour, 0).atZone(ZONE).toInstant();
         Instant midnight = date.plusDays(1).atStartOfDay(ZONE).toInstant();
+        if (hours.open()) {
+            expiry.refreshCourt(courtId, null, clock.instant());
+        }
         List<Block> blocks = hours.open() ? schedule.overlappingBlocks(courtId, first, midnight) : List.of();
         List<Booking> occupied = hours.open() ? bookings.findOccupyingBookings(courtId, first, midnight) : List.of();
         List<Slot> slots = new ArrayList<>();

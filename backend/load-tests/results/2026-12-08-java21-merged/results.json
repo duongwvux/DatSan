@@ -1,0 +1,66 @@
+{
+  "environment": {
+    "measuredAt": "2026-12-08T21:17:59.2144387+07:00",
+    "java": "openjdk version \"21.0.13.1\" 2026-11-17 LTS\r\nOpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS)\r\nOpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS, mixed mode, sharing)",
+    "postgres": "psql (PostgreSQL) 18.6",
+    "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+    "processors": 20,
+    "os": "Microsoft Windows NT 10.0.26300.0",
+    "heap": "512 MiB",
+    "hikariPool": 20,
+    "repeats": 1,
+    "note": "All processes on one machine; fresh isolated database and JVM per run; loopback only."
+  },
+  "runs": [
+    {
+      "round": 1,
+      "mode": "platform",
+      "requestsPerSecond": 831.4971105475408,
+      "activeSeconds": 24.053,
+      "latencyP95Ms": 254.54008,
+      "latencyP99Ms": 533.2559629999992,
+      "created": 20000,
+      "raceCreated": 1,
+      "raceConflicts": 99,
+      "raceLaunchSpreadMs": 11,
+      "wrongThreadMode": 0,
+      "unexpectedResponses": 0,
+      "database": {
+        "raceBookings": 1,
+        "raceHolds": 1,
+        "warmupBookings": 2000,
+        "throughputBookings": 20000,
+        "bookings": 22001,
+        "invoices": 22001,
+        "holdEvents": 22001,
+        "idempotencyRows": 22001,
+        "overlappingActivePairs": 0
+      }
+    },
+    {
+      "round": 1,
+      "mode": "virtual",
+      "requestsPerSecond": 861.4006374364717,
+      "activeSeconds": 23.218,
+      "latencyP95Ms": 249.68124,
+      "latencyP99Ms": 382.23709299999956,
+      "created": 20000,
+      "raceCreated": 1,
+      "raceConflicts": 99,
+      "raceLaunchSpreadMs": 5,
+      "wrongThreadMode": 0,
+      "unexpectedResponses": 0,
+      "database": {
+        "raceBookings": 1,
+        "raceHolds": 1,
+        "warmupBookings": 2000,
+        "throughputBookings": 20000,
+        "bookings": 22001,
+        "invoices": 22001,
+        "holdEvents": 22001,
+        "idempotencyRows": 22001,
+        "overlappingActivePairs": 0
+      }
+    }
+  ]
+}

@@ -127,7 +127,7 @@ export interface GuestInfo {
 
 /** OwnerBookingResponse — mục 7.2. */
 export interface OwnerBooking extends Booking {
-  member: { fullName: string; accountCode: string; phone: string | null } | null
+  member: { fullName: string; accountCode: string | null; phone: string | null } | null
   guest: GuestInfo | null
   actualReceived: Money
   /** endAt + 24h. */

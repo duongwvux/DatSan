@@ -60,11 +60,11 @@ Toàn bộ **167 test backend** đều qua (`0 failures, 0 errors, 6 skipped`), 
 
 ## Thay đổi cơ sở dữ liệu
 
-- `V10__create_tv4_venue_stats_admin.sql`:
+- `V11__create_tv4_venue_stats_admin.sql` (đổi từ `V10` sang `V11` để không trùng `V10__payment_review_refunds.sql` của TV3):
   - Bổ sung `account_code`, `lock_reason`, `locked_at` cho bảng `users`.
   - Tạo mới các bảng: `files`, `venue_payout_accounts`, `amenities`, `venue_amenities`, `venue_media`, `court_price_rule_days`, `owner_applications`, `owner_application_sports`, `owner_application_documents`, `commission_statements`, `commission_lines`, `commission_remittances`.
   - Bổ sung cột Q10 (`kind`, `holiday_date`, `start_minute`, `end_minute`, `price_per_hour`, `created_at`, `updated_at`) vào `court_price_rules` và cột `related_booking_id`, `related_booking_code`, `debt_amount` vào `blacklist_entries` (hai bảng này đã được TV2 tạo ở `V6`).
-- `db/vendor/postgresql/V10_1__protect_tv4_constraints.sql`: chỉ chạy trên PostgreSQL; bổ sung partial unique index bảo vệ 1 tài khoản nhận tiền active/cụm sân và 1 bản ghi blacklist active/cặp `(venue_id, member_account_id)`.
+- `db/vendor/postgresql/V11_1__protect_tv4_constraints.sql`: chỉ chạy trên PostgreSQL; bổ sung partial unique index bảo vệ 1 tài khoản nhận tiền active/cụm sân và 1 bản ghi blacklist active/cặp `(venue_id, member_account_id)`.
 
 ## Sửa vào phần dùng chung / của thành viên khác
 
@@ -74,7 +74,7 @@ Mọi thay đổi vào file hiện có đều theo hướng **chỉ bổ sung (a
 | --- | --- | --- |
 | `user/entity/User.java`, `user/repository/UserRepository.java`, `user/service/UserAccountService.java` | TV5 | Bổ sung `accountCode`, `lockReason`, `lockedAt`, `search(...)`, `grantRole(...)`, `lockAccount(...)`, `unlockAccount(...)` |
 | `venue/entity/Court.java`, `venue/repository/CourtRepository.java` | TV2 | Bổ sung `isHidden`, `update(...)` và các truy vấn phân trang/chống trùng tên theo cụm sân |
-| `booking/BookingMigrationCompatibilityTest.java` | TV2 | Giới hạn tập migration giả lập `main` trước merge TV2 ở `majorVersion <= 9` để không chạy `V10` trước khi `V6` tồn tại |
+| `booking/BookingMigrationCompatibilityTest.java` | TV2 | Giới hạn tập migration giả lập `main` trước merge TV2 ở `majorVersion <= 9` để không chạy `V10`/`V11` trước khi `V6` tồn tại |
 
 > **Lưu ý về `PricingService`:** Service quản lý bảng giá Q10 của TV4 được đặt tên là `PriceRuleService` để không xung đột với `PricingService` tính giá đặt sân của TV2. Khi lưu `CourtPriceRule`, TV4 đồng bộ ghi cả cột của TV2 (`from_time`, `to_time`, `price_per_30min`, `is_active`) và cột Q10 (`kind`, `start_minute`, `end_minute`, `price_per_hour`).
 

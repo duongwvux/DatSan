@@ -30,6 +30,7 @@ import jakarta.servlet.http.Cookie;
 import vn.datsan.backend.auth.AuthTestConfig.CapturingMailer;
 import vn.datsan.backend.auth.AuthTestConfig.MutableClock;
 import vn.datsan.backend.auth.web.RefreshCookies;
+import vn.datsan.backend.user.UserTestData;
 import vn.datsan.backend.user.repository.UserRepository;
 
 @SpringBootTest
@@ -56,12 +57,14 @@ class AuthFlowIntegrationTest {
     @Test
     void registerCreatesUnverifiedMemberAndIgnoresRolesInBody() throws Exception {
         String email = newEmail();
+        String phone = UserTestData.randomPhone();
+        String localPhone = "0" + phone.substring(3);
 
         mvc.perform(json(post("/api/v1/auth/register"), """
                 {"fullName":"Nguyen Van A","gender":"FEMALE","dateOfBirth":"2001-03-15",
-                 "contactAddress":"  Cầu Giấy, Hà Nội  ","email":"%s","phone":"0912345678",
+                 "contactAddress":"  Cầu Giấy, Hà Nội  ","email":"%s","phone":"%s",
                  "password":"%s","roles":["ADMIN"],"status":"LOCKED"}
-                """.formatted(email, PASSWORD)))
+                """.formatted(email, localPhone, PASSWORD)))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.status").value("PENDING_EMAIL_VERIFICATION"))
             .andExpect(jsonPath("$.accessToken").doesNotExist())
@@ -75,13 +78,25 @@ class AuthFlowIntegrationTest {
             .andExpect(jsonPath("$.emailVerified").value(false))
             .andExpect(jsonPath("$.roles.length()").value(1))
             .andExpect(jsonPath("$.roles[0]").value("MEMBER"))
-            .andExpect(jsonPath("$.phone").value("+84912345678"))
+            .andExpect(jsonPath("$.phone").value(phone))
             .andExpect(jsonPath("$.gender").value("FEMALE"))
             .andExpect(jsonPath("$.dateOfBirth").value("2001-03-15"))
             .andExpect(jsonPath("$.contactAddress").value("Cầu Giấy, Hà Nội"));
 
         assertThat(users.findByNormalizedEmail(email).orElseThrow().getPhone())
-            .isEqualTo("+84912345678");
+            .isEqualTo(phone);
+    }
+
+    @Test
+    void registerRejectsPhoneAlreadyUsedByAnotherAccount() throws Exception {
+        String localPhone = "0" + UserTestData.randomPhone().substring(3);
+        String first = registerBody(newEmail(), PASSWORD).replaceAll("\"phone\":\"\\d+\"", "\"phone\":\"" + localPhone + "\"");
+        String second = registerBody(newEmail(), PASSWORD).replaceAll("\"phone\":\"\\d+\"", "\"phone\":\"" + localPhone + "\"");
+
+        mvc.perform(json(post("/api/v1/auth/register"), first)).andExpect(status().isCreated());
+        mvc.perform(json(post("/api/v1/auth/register"), second))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("PHONE_ALREADY_EXISTS"));
     }
 
     @Test
@@ -153,7 +168,7 @@ class AuthFlowIntegrationTest {
             .andExpect(jsonPath("$.errors[0].field").value("password"));
 
         mvc.perform(json(post("/api/v1/auth/register"),
-                registerBody(newEmail(), PASSWORD).replace("0912345678", "12345")))
+                registerBody(newEmail(), PASSWORD).replaceAll("\"phone\":\"\\d+\"", "\"phone\":\"12345\"")))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors[0].field").value("phone"));
 
@@ -679,8 +694,8 @@ class AuthFlowIntegrationTest {
     private static String registerBody(String email, String password) {
         return """
             {"fullName":"Nguyen Van A","gender":"MALE","dateOfBirth":"2000-01-01",
-             "contactAddress":"Cầu Giấy, Hà Nội","email":"%s","phone":"0912345678","password":"%s"}
-            """.formatted(email, password);
+             "contactAddress":"Cầu Giấy, Hà Nội","email":"%s","phone":"%s","password":"%s"}
+            """.formatted(email, "0" + UserTestData.randomPhone().substring(3), password);
     }
 
     private static String loginBody(String email, String password) {

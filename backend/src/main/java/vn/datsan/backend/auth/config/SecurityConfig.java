@@ -92,6 +92,11 @@ public class SecurityConfig {
                 // Tra cứu sân và đánh giá (UC-01) công khai; lịch trống cần đăng nhập (Q09).
                 .requestMatchers(HttpMethod.GET, "/api/v1/venues", "/api/v1/venues/*",
                     "/api/v1/venues/*/reviews", "/api/v1/sports").permitAll()
+                // Tải tệp về: thẻ <img> không gắn được Bearer; quyền với tệp riêng tư do UploadService kiểm tra.
+                .requestMatchers(HttpMethod.GET, "/api/v1/uploads/*").permitAll()
+                // Swagger UI và đặc tả OpenAPI để demo (tắt bằng SPRINGDOC_ENABLED=false).
+                .requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**",
+                    "/swagger-ui.html", "/swagger-ui/**").permitAll()
                 // Các module khác thêm API công khai tại đây.
                 .anyRequest().authenticated())
             .oauth2ResourceServer(resourceServer -> resourceServer

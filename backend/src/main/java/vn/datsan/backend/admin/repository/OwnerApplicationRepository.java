@@ -19,6 +19,11 @@ public interface OwnerApplicationRepository extends JpaRepository<OwnerApplicati
 
     Page<OwnerApplication> findByStatusOrderBySubmittedAtDesc(OwnerApplicationStatus status, Pageable pageable);
 
+    /** UC-04 (TV5): hồ sơ gần nhất của một thành viên, và kiểm tra còn hồ sơ đang chờ (Q15). */
+    Optional<OwnerApplication> findFirstByApplicantAccountIdOrderBySubmittedAtDesc(UUID applicantAccountId);
+
+    boolean existsByApplicantAccountIdAndStatus(UUID applicantAccountId, OwnerApplicationStatus status);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from OwnerApplication a where a.id = :id")
     Optional<OwnerApplication> findForUpdateById(UUID id);

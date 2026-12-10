@@ -146,6 +146,11 @@ public class UserAccountService {
             throw emailAlreadyExists();
         }
 
+        // Q03: số điện thoại là duy nhất. Kiểm tra ở tầng ứng dụng vì dữ liệu cũ có thể đã trùng.
+        if (phone != null && users.existsByPhone(phone)) {
+            throw phoneAlreadyExists();
+        }
+
         Instant now = clock.instant();
         User user = new User(
             fullName.trim(),
@@ -190,6 +195,14 @@ public class UserAccountService {
         }
 
         return false;
+    }
+
+    public static ApiException phoneAlreadyExists() {
+        return new ApiException(
+            HttpStatus.CONFLICT,
+            "PHONE_ALREADY_EXISTS",
+            "Số điện thoại đã được sử dụng."
+        );
     }
 
     private static ApiException emailAlreadyExists() {

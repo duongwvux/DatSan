@@ -151,6 +151,13 @@ public class User {
         this.updatedAt = Objects.requireNonNull(now, "now");
     }
 
+    /** Họ tên và số điện thoại (đã chuẩn hóa) khi người dùng sửa hồ sơ; kiểm tra ở tầng gọi. */
+    public void changeContact(String fullName, String phone, Instant now) {
+        this.fullName = requireText(fullName, "fullName");
+        this.phone = phone;
+        this.updatedAt = Objects.requireNonNull(now, "now");
+    }
+
     /** Thêm vai trò, giữ nguyên các vai trò đang có (duyệt OWNER vẫn giữ MEMBER). */
     public void grantRole(Role role, Instant now) {
         if (roles.add(Objects.requireNonNull(role, "role"))) {

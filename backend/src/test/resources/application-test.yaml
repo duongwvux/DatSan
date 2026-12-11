@@ -18,3 +18,8 @@ datsan:
   jobs:
     # Test gọi thẳng service của tác vụ với thời điểm cố định.
     enabled: false
+  upload:
+    dir: target/test-uploads
+  rate-limit:
+    # Các test gọi API liên tục từ cùng một IP; RateLimitFilterTest tự bật lại với giới hạn nhỏ.
+    enabled: false

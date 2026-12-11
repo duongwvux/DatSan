@@ -9,11 +9,12 @@ import vn.datsan.backend.user.entity.Role;
 import vn.datsan.backend.user.entity.User;
 
 /**
- * Hợp đồng GET /users/me theo Q20 (chưa có accountCode), thêm ba trường hồ sơ Q03
- * để frontend điền sẵn form sửa hồ sơ. Tài khoản Google chưa bổ sung thì các trường này là null.
+ * Hợp đồng GET/PATCH /users/me theo Q20, thêm ba trường hồ sơ Q03 để frontend điền sẵn
+ * form sửa hồ sơ. Tài khoản Google chưa bổ sung thì các trường này là null.
  */
 public record CurrentUserResponse(
     UUID id,
+    String accountCode,
     String fullName,
     String email,
     boolean emailVerified,
@@ -27,6 +28,7 @@ public record CurrentUserResponse(
     public static CurrentUserResponse from(User user) {
         return new CurrentUserResponse(
             user.getId(),
+            user.getAccountCode(),
             user.getFullName(),
             user.getEmail(),
             user.isEmailVerified(),

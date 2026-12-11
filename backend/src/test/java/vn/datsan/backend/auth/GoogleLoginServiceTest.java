@@ -70,7 +70,7 @@ class GoogleLoginServiceTest {
     @Test
     void emailCollisionWithExistingAccountIsNotAutoLinked() {
         String email = newEmail();
-        accounts.createLocalMember("Nguyen Van A", email, "+84912345678", Gender.MALE, LocalDate.of(2000, 1, 1), "Cầu Giấy, Hà Nội");
+        accounts.createLocalMember("Nguyen Van A", email, vn.datsan.backend.user.UserTestData.randomPhone(), Gender.MALE, LocalDate.of(2000, 1, 1), "Cầu Giấy, Hà Nội");
 
         assertThatThrownBy(() -> googleLogin.resolveUser(profile(email, true)))
             .isInstanceOf(OAuth2LoginRejectedException.class)

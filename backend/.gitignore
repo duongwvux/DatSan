@@ -31,3 +31,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Tệp tải lên khi chạy backend ở máy (datsan.upload.dir mặc định).
+/data/

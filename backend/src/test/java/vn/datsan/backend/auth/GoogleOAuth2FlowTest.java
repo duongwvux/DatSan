@@ -97,7 +97,7 @@ class GoogleOAuth2FlowTest {
     @Test
     void successHandlerRejectsEmailCollisionWithSafeCode() throws Exception {
         String email = newEmail();
-        accounts.createLocalMember("Nguyen Van A", email, "+84912345678", Gender.MALE, LocalDate.of(2000, 1, 1), "Cầu Giấy, Hà Nội");
+        accounts.createLocalMember("Nguyen Van A", email, vn.datsan.backend.user.UserTestData.randomPhone(), Gender.MALE, LocalDate.of(2000, 1, 1), "Cầu Giấy, Hà Nội");
 
         MockHttpServletResponse response = handleSuccess(email, true);
 

@@ -14,8 +14,12 @@ RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q package -DskipTests \
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 
-RUN groupadd --system spring && useradd --system --gid spring spring
+RUN groupadd --system spring && useradd --system --gid spring spring \
+    && mkdir -p /app/data/uploads && chown -R spring:spring /app/data
 USER spring
+# Tệp tải lên (POST /api/v1/uploads); Compose gắn volume vào đây để giữ tệp khi tạo lại container.
+ENV UPLOAD_DIR=/app/data/uploads
+VOLUME /app/data/uploads
 
 COPY --from=build /workspace/extracted/dependencies/ ./
 COPY --from=build /workspace/extracted/spring-boot-loader/ ./

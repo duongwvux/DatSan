@@ -248,9 +248,9 @@ Cột "Đã có" đánh dấu endpoint đã được triển khai trên nhánh `
 | auth | POST `/auth/password-reset-requests`, `/auth/password-resets` | ✅ | Quên mật khẩu |
 | auth | GET `/oauth2/authorization/google`; GET `/login/oauth2/code/google` | ✅ | Đăng nhập Google; nằm ngoài `/api/v1` |
 | user | GET `/users/me`; POST `/users/me/password-changes` | ✅ | Thông tin phiên, đổi mật khẩu |
-| user | PATCH `/users/me` | | Sửa hồ sơ; không sửa email, vai trò, trạng thái |
-| upload | POST `/uploads` | | Người đã đăng nhập; ảnh JPEG/PNG/WebP, tài liệu PDF |
-| owner application | POST `/owner-applications`; GET `/owner-applications/me` | | Thành viên chưa là chủ sân |
+| user | PATCH `/users/me` | ✅ | Sửa hồ sơ; không sửa email, vai trò, trạng thái |
+| upload | POST `/uploads` | ✅ | Người đã đăng nhập; ảnh JPEG/PNG/WebP, tài liệu PDF |
+| owner application | POST `/owner-applications`; GET `/owner-applications/me` | ✅ | Thành viên chưa là chủ sân |
 | search | GET `/venues`, `/venues/{id}`, `/venues/{id}/reviews`; GET `/sports` | ✅ | Công khai |
 | booking | GET `/courts/{id}/availability?date=` | | Người đã đăng nhập (Q09) |
 | booking | POST `/booking-quotes` | | Báo giá kèm mã giảm giá, không giữ chỗ |

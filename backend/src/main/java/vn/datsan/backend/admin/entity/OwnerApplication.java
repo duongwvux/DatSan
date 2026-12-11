@@ -118,6 +118,65 @@ public class OwnerApplication {
     @Column(name = "rejection_reason", columnDefinition = "text")
     private String rejectionReason;
 
+    /** Hồ sơ mới ở trạng thái PENDING (UC-04, TV5 gọi khi thành viên nộp hồ sơ). */
+    public static OwnerApplication submit(UUID applicantAccountId, Submission data, Instant now) {
+        OwnerApplication app = new OwnerApplication();
+        app.id = UUID.randomUUID();
+        app.applicantAccountId = Objects.requireNonNull(applicantAccountId);
+        app.dateOfBirth = data.dateOfBirth();
+        app.nationalId = data.nationalId();
+        app.nationalIdIssueDate = data.nationalIdIssueDate();
+        app.permanentAddress = data.permanentAddress();
+        app.phone = data.phone();
+        app.businessName = data.businessName();
+        app.registeredAddress = data.registeredAddress();
+        app.businessSector = data.businessSector();
+        app.businessCapital = data.businessCapital();
+        app.employeeCount = data.employeeCount();
+        app.establishmentSubject = data.establishmentSubject();
+        app.proposedVenueName = data.proposedVenueName();
+        app.proposedVenueAddress = data.proposedVenueAddress();
+        app.proposedAreaM2 = data.proposedAreaM2();
+        app.proposedCourtCount = data.proposedCourtCount();
+        app.openingHours = data.openingHours();
+        app.facilityDescription = data.facilityDescription();
+        app.bankBin = data.bankBin();
+        app.bankName = data.bankName();
+        app.bankAccountNumber = data.bankAccountNumber();
+        app.bankAccountHolder = data.bankAccountHolder();
+        app.sportIds.addAll(data.sportIds());
+        app.status = OwnerApplicationStatus.PENDING;
+        app.submittedAt = Objects.requireNonNull(now);
+        return app;
+    }
+
+    /** Dữ liệu hồ sơ đã kiểm tra và chuẩn hóa ở tầng gọi. */
+    public record Submission(
+            LocalDate dateOfBirth,
+            String nationalId,
+            LocalDate nationalIdIssueDate,
+            String permanentAddress,
+            String phone,
+            String businessName,
+            String registeredAddress,
+            String businessSector,
+            BigDecimal businessCapital,
+            int employeeCount,
+            String establishmentSubject,
+            String proposedVenueName,
+            String proposedVenueAddress,
+            Set<UUID> sportIds,
+            BigDecimal proposedAreaM2,
+            int proposedCourtCount,
+            String openingHours,
+            String facilityDescription,
+            String bankBin,
+            String bankName,
+            String bankAccountNumber,
+            String bankAccountHolder
+    ) {
+    }
+
     public void approve(UUID adminId, Instant now) {
         this.status = OwnerApplicationStatus.APPROVED;
         this.reviewedByAccountId = Objects.requireNonNull(adminId);

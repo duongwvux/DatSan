@@ -31,4 +31,12 @@ public class OwnerApplicationDocument {
 
     @Column(name = "uploaded_at", nullable = false)
     private Instant uploadedAt;
+
+    public OwnerApplicationDocument(UUID applicationId, UUID fileId, String documentType, Instant uploadedAt) {
+        this.id = UUID.randomUUID();
+        this.applicationId = java.util.Objects.requireNonNull(applicationId);
+        this.fileId = java.util.Objects.requireNonNull(fileId);
+        this.documentType = java.util.Objects.requireNonNull(documentType);
+        this.uploadedAt = java.util.Objects.requireNonNull(uploadedAt);
+    }
 }

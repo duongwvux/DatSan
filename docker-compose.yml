@@ -42,8 +42,16 @@ services:
       # Thanh toán VNPAY (TV3). Thiếu VNPAY_TMN_CODE/VNPAY_HASH_SECRET thì không tạo được link thanh toán.
       VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-}
       VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:-}
+      # Giới hạn tần suất theo IP (để trống dùng mặc định trong application.yaml).
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      # Swagger UI tại /swagger-ui.html; đặt false để tắt.
+      SPRINGDOC_ENABLED: ${SPRINGDOC_ENABLED:-true}
+    volumes:
+      # Tệp tải lên: ảnh sân, ảnh đại diện, giấy tờ chủ sân, bằng chứng báo cáo.
+      - datsan-uploads:/app/data/uploads
     ports:
       - "8080:8080"
 
 volumes:
   datsan-db:
+  datsan-uploads:

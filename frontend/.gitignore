@@ -27,3 +27,9 @@ dist-ssr
 .taste-skill
 
 GOAL.md
+
+# Playwright E2E
+/e2e/.seed.json
+/playwright-report
+/test-results
+/blob-report

@@ -29,6 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.jayway.jsonpath.JsonPath;
 
+import jakarta.persistence.EntityManager;
+
 import vn.datsan.backend.review.service.ReviewService;
 import vn.datsan.backend.search.SearchFixture;
 
@@ -44,6 +46,7 @@ class ReviewApiTest {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired ReviewService reviews;
+    @Autowired EntityManager entities;
 
     SearchFixture data;
     UUID venue;
@@ -84,6 +87,15 @@ class ReviewApiTest {
 
         mvc.perform(json(post(CREATE, booking), "{\"rating\":5}").with(as(alice)))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REVIEW_ALREADY_EXISTS"));
+
+        // F42: chủ sân nhận một thông báo, lần gửi trùng không tạo thêm.
+        entities.flush(); // thông báo lưu qua JPA, đọc lại bằng JDBC trong cùng transaction test
+        UUID owner = jdbc.queryForObject("select owner_account_id from venues where id = ?", UUID.class, venue);
+        assertThat(jdbc.queryForList("""
+                select notification_type || ' ' || link from notifications
+                where recipient_account_id = ? and booking_id = ?
+                """, String.class, owner, booking))
+                .containsExactly("REVIEW_CREATED /venues/" + venue);
 
         // Công khai, kèm điểm trung bình ở trang sân.
         mvc.perform(get(LIST, venue))

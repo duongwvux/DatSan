@@ -68,7 +68,7 @@ Phạm vi: 21 use case theo `use-case-api.md` mục 1 (bắt buộc G1–G6, nê
 - [ ] **Cả nhóm:** duyệt `use-case-api.md`: phạm vi, mức ưu tiên, Q01–Q21
 - [ ] **TV5:** merge auth vào `main`; đổi `PLAYER` → `MEMBER`, trường đăng ký theo Q03; `PATCH /users/me`; API hồ sơ Owner + upload; GitHub Actions; Compose đủ hệ thống; deploy staging
 - [ ] **TV2:** migration booking (bookings, booking_invoices, booking_guest_details, booking_status_events + ràng buộc chống chồng khoảng); tạo HOLD; đặt hộ Guest; duyệt/từ chối/hủy/chốt kết quả; tác vụ A1–A3; WebSocket lịch
-- [ ] **TV3:** yêu cầu thanh toán + VietQR, webhook SePay, tiền thực nhận, hoàn tiền (chủ sân và thành viên xác nhận, quản trị viên xử lý quá hạn); tác vụ A4–A6; thông báo
+- [x] **TV3:** yêu cầu thanh toán + VietQR, webhook SePay, tiền thực nhận, hoàn tiền (chủ sân và thành viên xác nhận, quản trị viên xử lý quá hạn); tác vụ A4–A6; thông báo _(từ 06/12 thanh toán qua VNPAY thay VietQR/SePay; xem [nhật ký TV3](tv3/README.md) và [OpenAPI](openapi-tv3.yaml))_
 - [ ] **TV4:** Venue/Court/giờ mở cửa/bảng giá/khoảng chặn, PricingService; duyệt hồ sơ Owner, khóa tài khoản; giao diện chủ sân duyệt đơn, đặt hộ Guest, chốt kết quả, hoàn tiền; dashboard và hoa hồng
 - [ ] **TV1:** API tìm kiếm + chi tiết sân, đánh giá; trang chi tiết sân, bản đồ, đăng ký; bỏ route ghép kèo; điều chỉnh xem trước lịch trống theo Q09
 - [ ] **Nên có, nếu kịp:** ưu đãi và thông báo (TV1), danh sách đen (TV4), báo cáo/khiếu nại (TV5), sao kê và nộp phí tháng (TV4)
@@ -83,7 +83,7 @@ Phạm vi: 21 use case theo `use-case-api.md` mục 1 (bắt buộc G1–G6, nê
 - [ ] **Cả nhóm:** mỗi người viết đặc tả OpenAPI cho các API thuộc module của mình; TV5 gộp và tổ chức buổi duyệt
 - [ ] **TV1:** wireframe màn hình người chơi trên Figma, chọn màu và font; khởi tạo dự án React + Vite + TypeScript, Tailwind, shadcn/ui, React Router, TanStack Query, Axios client có interceptor gắn JWT _(khung dự án đã khởi tạo trong `frontend/`, gồm cả MSW và design tokens; màu và font đã chốt, xem `docs/tv1/2026-10-31-thiet-ke-lai-trang-chu.md`; còn wireframe Figma)_
 - [x] **TV2:** hoàn thành [ERD 35 bảng và thiết kế chống trùng giờ](DatSan-ERD-v1.1-Chu-thich.md). Sau V1 của auth/user, [Flyway V2](../backend/src/main/resources/db/migration/V2__create_bookings.sql) tạo bốn bảng đặt sân và [V2.1](../backend/src/main/resources/db/vendor/postgresql/V2_1__protect_booking_slots.sql) chặn các đơn đang giữ cùng sân có khoảng giờ chồng nhau trên PostgreSQL.
-- [ ] **TV3:** đăng ký SePay sandbox ~~và VNPay sandbox~~ ngay (phải chờ kích hoạt); tìm hiểu định dạng VietQR; vẽ sequence diagram luồng thanh toán
+- [x] **TV3:** đăng ký SePay sandbox ~~và VNPay sandbox~~ ngay (phải chờ kích hoạt); tìm hiểu định dạng VietQR; vẽ sequence diagram luồng thanh toán _(06/12: đăng ký VNPAY sandbox thay SePay; [sơ đồ luồng thanh toán](tv3/luong-thanh-toan-vnpay.md))_
 - [ ] **TV4:** wireframe màn hình chủ sân và admin; đặc tả quy tắc tính giá (giờ cao điểm, cuối tuần, ngày lễ)
 - [ ] **TV5:** khởi tạo Spring Boot (Java 21, Maven), cấu trúc package theo module, `docker-compose.yml` (PostgreSQL, backend, frontend), `GlobalExceptionHandler` với định dạng lỗi chuẩn, cấu hình springdoc, tạo bảng GitHub Projects _(đã xong: Spring Boot, package `common`/`auth`/`user`, `GlobalExceptionHandler`; Compose mới có PostgreSQL; chưa có springdoc)_
 
@@ -93,7 +93,7 @@ Phạm vi: 21 use case theo `use-case-api.md` mục 1 (bắt buộc G1–G6, nê
 
 - [ ] **TV1:** layout chung, header/footer, trang chủ, bộ component dùng chung; dựng dữ liệu giả bằng MSW theo đặc tả OpenAPI để frontend không phải chờ backend
 - [ ] **TV2:** entity và repository cho Court, Booking; dữ liệu mẫu (khoảng 10 cụm sân); API `GET /api/v1/courts/{id}/availability?date=` trả khung giờ trống
-- [ ] **TV3:** service sinh mã VietQR theo đơn; endpoint `POST /api/v1/payments/sepay/webhook` dạng khung, chạy thử qua ngrok, lưu dữ liệu webhook thô vào bảng log
+- [x] **TV3:** service sinh mã VietQR theo đơn; endpoint `POST /api/v1/payments/sepay/webhook` dạng khung, chạy thử qua ngrok, lưu dữ liệu webhook thô vào bảng log _(06/12: thay bằng link VNPAY ký HMAC-SHA512 và `GET /api/v1/payments/vnpay/ipn`, `/return`; bảng log thô bỏ cùng F85)_
 - [ ] **TV4:** API CRUD cụm sân và sân con (chỉ vai trò OWNER), upload ảnh; màn hình quản lý sân
 - [ ] **TV5:** đăng ký/đăng nhập bằng JWT (access + refresh token), đăng nhập Google OAuth2, phân quyền PLAYER/OWNER/ADMIN bằng `@PreAuthorize`; màn hình đăng nhập/đăng ký; GitHub Actions chạy build và test cho cả backend lẫn frontend _(backend auth đã xong trên nhánh `tv5-exception/backend`, chưa merge; vai trò đổi thành `MEMBER/OWNER/ADMIN` theo v3; màn hình đăng nhập đã có, đăng ký chưa; chưa có GitHub Actions)_
 
@@ -101,7 +101,7 @@ Phạm vi: 21 use case theo `use-case-api.md` mục 1 (bắt buộc G1–G6, nê
 
 - [ ] **TV1:** API tìm kiếm có lọc (môn, khu vực, giá, giờ trống) bằng JPA Specification và phân trang; giao diện tìm kiếm và bản đồ Leaflet
 - [ ] **TV2:** API `POST /api/v1/bookings` tạo đơn trạng thái HOLD giữ chỗ 5 phút; chống trùng bằng `@Transactional` + ràng buộc unique (court, ngày, khung giờ) + khóa lạc quan `@Version`; viết test tranh chấp bằng JUnit và `ExecutorService` _(v3: sau 5 phút còn 90 giây PAYMENT_GRACE; chống trùng theo khoảng giờ bằng exclusion constraint, ERD mục 4.1)_
-- [ ] **TV3:** xử lý webhook SePay: xác thực chữ ký, tách mã đơn từ nội dung chuyển khoản, kiểm tra số tiền, chống ghi nhận trùng theo mã giao dịch, cập nhật Payment và Booking
+- [x] **TV3:** xử lý webhook SePay: xác thực chữ ký, tách mã đơn từ nội dung chuyển khoản, kiểm tra số tiền, chống ghi nhận trùng theo mã giao dịch, cập nhật Payment và Booking _(làm cho IPN/Return URL của VNPAY; tiền về trễ hoặc trả trùng chuyển admin hoàn, 09/12)_
 - [ ] **TV4:** entity PriceRule và `PricingService` tính giá cho một lượt đặt (TV2 gọi); giao diện cấu hình bảng giá
 - [ ] **TV5:** trang hồ sơ người dùng (backend + frontend); deploy staging tự động từ nhánh `dev`
 
@@ -109,7 +109,7 @@ Phạm vi: 21 use case theo `use-case-api.md` mục 1 (bắt buộc G1–G6, nê
 
 - [ ] **TV1:** trang chi tiết sân; ghép component chọn khung giờ của TV2 vào trang
 - [x] **TV2:** WebSocket STOMP phát sự kiện khi khung giờ đổi trạng thái (topic `/topic/courts/{id}/{date}`); `@Scheduled` xử lý đơn HOLD quá hạn qua PAYMENT_GRACE rồi EXPIRED; frontend subscribe để lịch tự cập nhật. [API xử lý đơn cho giao diện chủ sân](../backend/src/main/java/vn/datsan/backend/booking/controller/OwnerBookingController.java) và [kiểm thử tích hợp](../backend/src/test/java/vn/datsan/backend/booking/OwnerBookingApiTest.java).
-- [ ] **TV3:** màn hình thanh toán QR có đếm ngược; nhận sự kiện "đã thanh toán" qua WebSocket (dùng hạ tầng của TV2) để tự chuyển trang
+- [x] **TV3:** màn hình thanh toán QR có đếm ngược; nhận sự kiện "đã thanh toán" qua WebSocket (dùng hạ tầng của TV2) để tự chuyển trang _(trang thanh toán VNPAY)_
 - [ ] **TV4:** API và giao diện lịch đặt dạng tuần cho chủ sân; xác nhận/hủy đơn thủ công _(v3: duyệt/từ chối đơn PAID, đặt hộ Guest, chốt COMPLETED/NO_SHOW — lõi chuyển trạng thái do TV2)_
 - [ ] **TV5:** điều phối ghép nối, review PR; viết test tích hợp luồng đặt – thanh toán bằng Testcontainers + MockMvc
 
@@ -119,7 +119,7 @@ Phạm vi: 21 use case theo `use-case-api.md` mục 1 (bắt buộc G1–G6, nê
 
 - [ ] **TV1:** API và giao diện đánh giá sân (chỉ người có đơn đã hoàn thành mới được đánh giá), tính điểm trung bình
 - [ ] **TV2:** hủy đơn theo chính sách (chỉ hủy trước 24 giờ); trang lịch sử đặt của người chơi. _(v3: Member hủy trước ≥ 12 giờ)_ ~~Đổi lịch~~ _(ngoài phạm vi từ 14/11, xem mục 11 `use-case-api.md`)_
-- [ ] **TV3:** lưu yêu cầu hoàn khi hủy đơn PAID, API danh sách chờ hoàn cho admin. _(v3: chủ sân hoàn và xác nhận, Member xác nhận đã nhận; Admin chỉ xử lý khoản quá hạn 12h/24h)_ ~~Tích hợp VNPay sandbox~~ _(ngoài phạm vi từ 14/11, xem mục 11 `use-case-api.md`)_
+- [x] **TV3:** lưu yêu cầu hoàn khi hủy đơn PAID, API danh sách chờ hoàn cho admin. _(v3: chủ sân hoàn và xác nhận, Member xác nhận đã nhận; Admin chỉ xử lý khoản quá hạn 12h/24h)_ ~~Tích hợp VNPay sandbox~~ _(ngoài phạm vi từ 14/11, xem mục 11 `use-case-api.md`)_
 - [ ] **TV4:** API thống kê doanh thu, tỷ lệ lấp đầy theo khung giờ (truy vấn tổng hợp); dashboard biểu đồ bằng Recharts
 - [ ] ~~**TV5:** ghép kèo (backend + frontend): tạo kèo gắn với một đơn đặt, người khác xin tham gia, chủ kèo duyệt~~ _(ngoài phạm vi từ 14/11, xem mục 11 `use-case-api.md`)_
 
@@ -127,7 +127,7 @@ Phạm vi: 21 use case theo `use-case-api.md` mục 1 (bắt buộc G1–G6, nê
 
 - [ ] **TV1:** PWA bằng vite-plugin-pwa (cài được lên điện thoại), tối ưu giao diện mobile
 - [x] **TV2:** kiểm thử tải bằng k6: 100 request đồng thời vào cùng một khung giờ, chứng minh chỉ đúng 1 đơn thành công; bật virtual threads (`spring.threads.virtual.enabled=true`) và so sánh thông lượng trước/sau. [Báo cáo và bằng chứng chạy ngày 08/12/2026](tv2-week6-load-test.md).
-- [ ] **TV3:** email nhắc lịch bằng Spring Mail (`@Scheduled` quét đơn sắp diễn ra); thông báo trong app khi đơn đổi trạng thái
+- [x] **TV3:** email nhắc lịch bằng Spring Mail (`@Scheduled` quét đơn sắp diễn ra); thông báo trong app khi đơn đổi trạng thái _(chuông cập nhật realtime từ 14/12)_
 - [ ] **TV4:** trang admin: duyệt chủ sân mới, khóa tài khoản, danh sách hoàn tiền. ~~Xử lý khiếu nại~~ _(ngoài phạm vi từ 14/11, xem mục 11 `use-case-api.md`)_
 - [ ] **TV5:** ~~realtime cho ghép kèo~~ _(ngoài phạm vi từ 14/11, xem mục 11 `use-case-api.md`)_; giới hạn tần suất request bằng Bucket4j; rà soát Bean Validation và cấu hình CORS
 
@@ -145,7 +145,7 @@ Phạm vi: 21 use case theo `use-case-api.md` mục 1 (bắt buộc G1–G6, nê
 
 - [ ] **TV5:** deploy bản chính thức, gắn tên miền, HTTPS; chốt Swagger UI công khai để demo
 - [ ] **TV2 + TV4:** nạp dữ liệu demo (ảnh sân thật, lịch sử đặt khoảng 1 tháng để dashboard có số liệu)
-- [ ] **TV3:** soạn kịch bản demo thanh toán thật và phương án dự phòng nếu mạng lỗi
+- [x] **TV3:** soạn [kịch bản demo thanh toán thật và phương án dự phòng nếu mạng lỗi](tv3/kich-ban-demo-thanh-toan.md)
 - [ ] **TV1:** làm slide, quay video demo dự phòng
 - [ ] **Cả nhóm:** ghép báo cáo, tổng duyệt ít nhất 2 lần, mỗi người chuẩn bị trả lời câu hỏi về phần mình
 

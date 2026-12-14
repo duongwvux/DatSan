@@ -1,0 +1,1166 @@
+openapi: 3.0.3
+info:
+  title: DatSan — API thanh toán, hoàn tiền và thông báo của TV3
+  version: 1.0.0
+  description: 'Đặc tả các controller TV3 trong mã nguồn ngày 14/12/2026: thanh toán VNPAY (UC-06), hoàn tiền
+    (B-09, B-10, UC-20), khoản thanh toán cần hoàn (Q04) và thông báo trong ứng dụng (F41, F42).
+
+    Mọi URL HTTP dùng tiền tố /api/v1. Access token gửi bằng Authorization: Bearer <token>, trừ hai địa
+    chỉ VNPAY gọi về.
+
+    Thời điểm theo RFC 3339 có múi giờ, backend trả UTC. Tiền tính bằng VND, số nguyên.
+
+    Mỗi lần bấm thanh toán là một PaymentRequest với link VNPAY riêng, số tiền bằng 100% tổng hóa đơn,
+    hạn bằng hạn giữ chỗ (5 phút). Kết quả từ VNPAY (IPN hoặc Return URL) được kiểm chữ ký HMAC-SHA512 và
+    số tiền rồi mới ghi nhận, mỗi giao dịch chỉ ghi một lần. Thanh toán thành công chuyển đơn HOLD hoặc
+    PAYMENT_GRACE sang PAID; tiền về sau hạn hoặc trả trùng thì giữ ở trạng thái cần hoàn để quản trị
+    viên hoàn lại.
+
+    Khoản hoàn của đơn thành viên đi PENDING → OWNER_CONFIRMED (chủ sân báo đã chuyển) → COMPLETED (thành
+    viên xác nhận đã nhận, đơn CANCELLED → REFUNDED). Refund cũng được nhúng trong Booking, xem
+    openapi-tv2.yaml.
+
+    Tác vụ nền của TV3, không có API: A4 mỗi 5 phút đánh dấu escalatedAt cho khoản hoàn quá dueAt và báo
+    quản trị viên; A5 mỗi 15 phút nhắc chủ sân chốt kết quả đơn CONFIRMED đã qua giờ chơi; A6 mỗi 5 phút
+    gửi email nhắc lịch trước giờ chơi 2 giờ.
+
+    WebSocket STOMP được mô tả trong extension x-realtime. Đây là thông tin bổ sung ngoài hợp đồng HTTP
+    OpenAPI.'
+servers:
+- url: /api/v1
+  description: API cùng origin với dịch vụ backend.
+security:
+- bearerAuth: []
+tags:
+- name: Thanh toán
+  description: Chủ đơn lấy link VNPAY và xem kết quả lần thanh toán gần nhất.
+- name: Cổng VNPAY gọi về
+  description: Không dùng JWT, xác thực bằng chữ ký vnp_SecureHash của VNPAY.
+- name: Hoàn tiền
+  description: Chủ sân xác nhận đã hoàn, thành viên xác nhận đã nhận, quản trị viên xử lý khoản quá hạn.
+- name: Khoản thanh toán cần hoàn
+  description: Vai trò ADMIN. Tiền đã trừ qua cổng nhưng không ghi nhận cho đơn (về trễ hoặc trả trùng).
+- name: Thông báo
+  description: Thông báo trong ứng dụng của tài khoản đang đăng nhập.
+paths:
+  /bookings/{bookingId}/payment-requests:
+    parameters:
+    - $ref: '#/components/parameters/BookingId'
+    post:
+      tags:
+      - Thanh toán
+      operationId: createPaymentRequest
+      summary: Tạo link thanh toán VNPAY
+      description: MEMBER hoặc OWNER, chỉ MEMBER_BOOKING của chính mình (đơn của người khác trả 404). Đơn
+        phải ở HOLD và còn hạn giữ chỗ. Mỗi lần gọi tạo một yêu cầu mới với link riêng, link cũ vẫn dùng
+        được tới hạn. Không có body. 409 PAYMENT_GRACE_NO_NEW_REQUEST khi đã hết 5 phút giữ chỗ (đơn đang
+        PAYMENT_GRACE chỉ chờ kết quả của link đã mở). 409 BOOKING_INVALID_STATE khi đơn không còn HOLD hoặc
+        chưa có hóa đơn. 503 SERVICE_UNAVAILABLE khi server chưa cấu hình khóa VNPAY.
+      responses:
+        '201':
+          description: Đã tạo. Location trỏ tới /bookings/{bookingId}/payment-requests/current.
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentRequest'
+              example:
+                id: 6f0d1c2e-4b9a-4f7e-9d61-0a8f3c5b2e11
+                bookingId: 0b4f6a7c-1d2e-4f3a-8b9c-5d6e7f8a9b0c
+                provider: VNPAY
+                amount: 120000
+                currency: VND
+                paymentUrl: https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html?vnp_Amount=12000000&...
+                status: PENDING
+                resultMessage: null
+                expiresAt: '2026-12-10T02:05:00Z'
+                createdAt: '2026-12-10T02:00:30Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        default:
+          $ref: '#/components/responses/Unexpected'
+  /bookings/{bookingId}/payment-requests/current:
+    parameters:
+    - $ref: '#/components/parameters/BookingId'
+    get:
+      tags:
+      - Thanh toán
+      operationId: getCurrentPaymentRequest
+      summary: Lần thanh toán gần nhất của đơn
+      description: Chủ đơn gọi khi quay về từ VNPAY hoặc khi mở lại trang thanh toán. 404 khi đơn không thuộc
+        người gọi hoặc chưa có yêu cầu thanh toán nào. paymentUrl chỉ có khi status là PENDING.
+      responses:
+        '200':
+          description: Thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentRequest'
+              example:
+                id: 6f0d1c2e-4b9a-4f7e-9d61-0a8f3c5b2e11
+                bookingId: 0b4f6a7c-1d2e-4f3a-8b9c-5d6e7f8a9b0c
+                provider: VNPAY
+                amount: 120000
+                currency: VND
+                paymentUrl: null
+                status: FAILED
+                resultMessage: Bạn đã hủy giao dịch.
+                expiresAt: '2026-12-10T02:05:00Z'
+                createdAt: '2026-12-10T02:00:30Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Unexpected'
+  /payments/vnpay/ipn:
+    get:
+      tags:
+      - Cổng VNPAY gọi về
+      operationId: vnpayIpn
+      summary: IPN của VNPAY
+      description: 'VNPAY gọi server-to-server sau mỗi giao dịch; cần URL công khai khai báo với VNPAY. Tham số
+        là các trường vnp_* do VNPAY ký (vnp_TxnRef, vnp_Amount, vnp_ResponseCode, vnp_TransactionStatus,
+        vnp_TransactionNo, vnp_BankCode, vnp_PayDate, vnp_SecureHash…). Luôn trả HTTP 200, kết quả nằm ở
+        RspCode: 00 đã ghi nhận (kể cả giao dịch không thành công hoặc phải hoàn), 01 không tìm thấy mã giao
+        dịch, 02 giao dịch này đã ghi nhận trước đó, 04 sai số tiền, 97 sai chữ ký, 99 lỗi khác.'
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/VnpayParams'
+      responses:
+        '200':
+          description: Phản hồi theo định dạng VNPAY.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VnpayIpnResponse'
+              example:
+                RspCode: '00'
+                Message: Confirm Success
+  /payments/vnpay/return:
+    get:
+      tags:
+      - Cổng VNPAY gọi về
+      operationId: vnpayReturn
+      summary: Return URL của VNPAY
+      description: Trình duyệt người mua quay về sau khi thanh toán, cùng bộ tham số đã ký như IPN. Ghi nhận kết
+        quả giống IPN (chỉ ghi một lần dù cả hai cùng tới) để demo vẫn chạy khi IPN không gọi tới được. Sau đó
+        chuyển trình duyệt về {frontend}/me/bookings/{bookingId}/payment, hoặc {frontend}/me/bookings nếu không
+        xác định được đơn (chữ ký sai, mã giao dịch lạ). Giao diện đọc kết quả qua payment-requests/current.
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/VnpayParams'
+      responses:
+        '302':
+          description: Chuyển về trang thanh toán của đơn trên frontend.
+          headers:
+            Location:
+              schema:
+                type: string
+                example: https://datsan.example/me/bookings/0b4f6a7c-1d2e-4f3a-8b9c-5d6e7f8a9b0c/payment
+  /owner/refunds:
+    get:
+      tags:
+      - Hoàn tiền
+      operationId: listOwnerRefunds
+      summary: Khoản cần hoàn tại địa điểm của chủ sân
+      description: Vai trò OWNER. Chỉ khoản hoàn của đơn thuộc địa điểm của chính chủ sân, hạn gần nhất lên trước.
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/RefundStatus'
+        description: Bỏ trống để lấy mọi trạng thái.
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundListItemPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/Unexpected'
+  /owner/refunds/{refundId}/completions:
+    parameters:
+    - $ref: '#/components/parameters/RefundId'
+    post:
+      tags:
+      - Hoàn tiền
+      operationId: completeOwnerRefund
+      summary: Chủ sân xác nhận đã chuyển trả
+      description: Vai trò OWNER, chỉ khoản hoàn thuộc địa điểm của mình (khác thì 404). PENDING →
+        OWNER_CONFIRMED và báo thành viên kiểm tra tài khoản. refundedAmount phải bằng amountDue (409
+        REFUND_AMOUNT_MISMATCH), refundedAt không được ở tương lai (400, errors[].code INVALID_DATE). Khoản đã
+        xác nhận trả 409 BOOKING_INVALID_STATE. Gửi lại cùng Idempotency-Key và cùng nội dung trả lại kết quả
+        cũ; cùng key khác nội dung trả 409 IDEMPOTENCY_KEY_REUSED.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteRefundRequest'
+            example:
+              refundedAmount: 120000
+              refundedAt: '2026-12-10T03:15:00+07:00'
+              transferReference: FT26344123456
+              note: Chuyển khoản Vietcombank
+      responses:
+        '200':
+          description: Thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundListItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Unexpected'
+  /refunds/{refundId}/member-confirmations:
+    parameters:
+    - $ref: '#/components/parameters/RefundId'
+    post:
+      tags:
+      - Hoàn tiền
+      operationId: confirmRefundReceived
+      summary: Thành viên xác nhận đã nhận tiền hoàn
+      description: Chủ đơn (MEMBER hoặc OWNER đặt sân), khác thì 404. OWNER_CONFIRMED → COMPLETED, đơn
+        CANCELLED → REFUNDED và báo chủ sân. Không có body. 409 REFUND_NOT_OWNER_CONFIRMED khi chủ sân chưa
+        báo đã chuyển; 409 BOOKING_INVALID_STATE khi đã xác nhận rồi.
+      responses:
+        '200':
+          description: Thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Refund'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Unexpected'
+  /admin/refunds:
+    get:
+      tags:
+      - Hoàn tiền
+      operationId: listAdminRefunds
+      summary: Khoản hoàn trên toàn hệ thống
+      description: Vai trò ADMIN. Khoản chưa xử lý lên trước, sau đó theo escalatedAt, dueAt.
+      parameters:
+      - name: escalated
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+        description: true chỉ lấy khoản đã quá hạn (đã có escalatedAt).
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundListItemPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/Unexpected'
+  /admin/refunds/{refundId}/resolutions:
+    parameters:
+    - $ref: '#/components/parameters/RefundId'
+    post:
+      tags:
+      - Hoàn tiền
+      operationId: resolveEscalatedRefund
+      summary: Quản trị viên ghi kết quả xử lý khoản hoàn quá hạn
+      description: Vai trò ADMIN. Chỉ khoản đã quá hạn (409 BOOKING_INVALID_STATE nếu chưa có escalatedAt).
+        Không xác nhận thay chủ sân hay thành viên nên không đổi trạng thái khoản hoàn hay đơn. Gọi lại thì
+        ghi đè kết quả trước.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefundResolutionRequest'
+            example:
+              note: Đã gọi chủ sân, chủ sân hẹn chuyển trong hôm nay.
+              contactedParties:
+              - OWNER
+      responses:
+        '200':
+          description: Thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundListItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Unexpected'
+  /admin/payment-reviews:
+    get:
+      tags:
+      - Khoản thanh toán cần hoàn
+      operationId: listPaymentReviews
+      summary: Khoản đã trừ tiền nhưng không ghi nhận cho đơn
+      description: Vai trò ADMIN. refunded=false (mặc định) lấy khoản chưa hoàn, cũ nhất lên trước;
+        refunded=true lấy khoản đã hoàn, mới hoàn nhất lên trước.
+      parameters:
+      - name: refunded
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentReviewPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/Unexpected'
+  /admin/payment-reviews/{transactionId}/refunds:
+    parameters:
+    - name: transactionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - Khoản thanh toán cần hoàn
+      operationId: markPaymentReviewRefunded
+      summary: Ghi nhận đã hoàn cho khách
+      description: Vai trò ADMIN, sau khi đã chuyển trả ngoài hệ thống. Báo thành viên khoản tiền đã được hoàn.
+        404 khi giao dịch không cần hoàn; 409 PAYMENT_ALREADY_REFUNDED khi đã ghi nhận trước đó.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentReviewRefundRequest'
+            example:
+              note: Đã chuyển trả 120.000 đ, mã FT26344000111
+      responses:
+        '200':
+          description: Thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentReview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Unexpected'
+  /notifications:
+    get:
+      tags:
+      - Thông báo
+      operationId: listNotifications
+      summary: Thông báo của tôi
+      description: Mọi tài khoản đã đăng nhập. Mặc định mới nhất lên trước, kèm unreadCount để hiện trên chuông.
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - createdAt,desc
+          - createdAt,asc
+          default: createdAt,desc
+      responses:
+        '200':
+          description: Thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/Unexpected'
+  /notifications/{notificationId}:
+    parameters:
+    - name: notificationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    patch:
+      tags:
+      - Thông báo
+      operationId: markNotificationRead
+      summary: Đánh dấu đã đọc
+      description: Chỉ nhận read true. Thông báo của người khác trả 404. Gọi lại với thông báo đã đọc vẫn trả
+        200.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkNotificationRequest'
+            example:
+              read: true
+      responses:
+        '200':
+          description: Thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/Unexpected'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    BookingId:
+      name: bookingId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    RefundId:
+      name: refundId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    Size:
+      name: size
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: UUID mới cho mỗi lần xác nhận. Thiếu hoặc sai định dạng trả 400 với errors[].field là
+        Idempotency-Key, code REQUIRED hoặc INVALID_FORMAT.
+    VnpayParams:
+      name: params
+      in: query
+      required: true
+      style: form
+      explode: true
+      schema:
+        type: object
+        additionalProperties:
+          type: string
+      description: Toàn bộ tham số vnp_* VNPAY gửi kèm, giữ nguyên để kiểm chữ ký.
+  schemas:
+    PaymentRequest:
+      type: object
+      required:
+      - id
+      - bookingId
+      - provider
+      - amount
+      - currency
+      - paymentUrl
+      - status
+      - resultMessage
+      - expiresAt
+      - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        bookingId:
+          type: string
+          format: uuid
+        provider:
+          type: string
+          enum:
+          - VNPAY
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+        currency:
+          type: string
+          enum:
+          - VND
+        paymentUrl:
+          type: string
+          nullable: true
+          description: Link sang trang thanh toán VNPAY, chỉ có khi status là PENDING.
+        status:
+          type: string
+          enum:
+          - PENDING
+          - PAID
+          - FAILED
+          - EXPIRED
+          - REFUND_PENDING
+          - REFUNDED
+          description: PENDING chờ thanh toán; PAID đã trừ tiền và ghi nhận cho đơn; FAILED không thành công,
+            thanh toán lại bằng yêu cầu mới; EXPIRED quá hạn giữ chỗ mà chưa có kết quả; REFUND_PENDING đã trừ
+            tiền nhưng không ghi nhận cho đơn (về sau hạn hoặc trả trùng), đang chờ hoàn; REFUNDED khoản đó đã
+            được hoàn.
+        resultMessage:
+          type: string
+          nullable: true
+          description: Lời giải thích để hiển thị khi status là FAILED, REFUND_PENDING hoặc REFUNDED.
+        expiresAt:
+          type: string
+          format: date-time
+          description: Hạn giữ chỗ; quá mốc này VNPAY không cho thanh toán.
+        createdAt:
+          type: string
+          format: date-time
+    VnpayIpnResponse:
+      type: object
+      required:
+      - RspCode
+      - Message
+      properties:
+        RspCode:
+          type: string
+          enum:
+          - '00'
+          - '01'
+          - '02'
+          - '04'
+          - '97'
+          - '99'
+        Message:
+          type: string
+    RefundStatus:
+      type: string
+      enum:
+      - PENDING
+      - OWNER_CONFIRMED
+      - COMPLETED
+    RefundReason:
+      type: string
+      enum:
+      - MEMBER_CANCELLED
+      - OWNER_REJECTED
+      - OWNER_CANCELLED
+      - APPROVAL_TIMEOUT
+      description: Hạn hoàn 24 giờ với MEMBER_CANCELLED, 12 giờ với các lý do còn lại.
+    Refund:
+      type: object
+      required:
+      - id
+      - bookingId
+      - reason
+      - amountDue
+      - status
+      - dueAt
+      - ownerConfirmedAt
+      - memberConfirmedAt
+      - escalatedAt
+      - refundedAmount
+      - refundedAt
+      - transferReference
+      properties:
+        id:
+          type: string
+          format: uuid
+        bookingId:
+          type: string
+          format: uuid
+        reason:
+          $ref: '#/components/schemas/RefundReason'
+        amountDue:
+          type: integer
+          format: int64
+          minimum: 0
+        status:
+          $ref: '#/components/schemas/RefundStatus'
+        dueAt:
+          type: string
+          format: date-time
+          nullable: true
+        ownerConfirmedAt:
+          type: string
+          format: date-time
+          nullable: true
+        memberConfirmedAt:
+          type: string
+          format: date-time
+          nullable: true
+        escalatedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Do tác vụ A4 ghi khi quá dueAt mà chưa COMPLETED.
+        refundedAmount:
+          type: integer
+          format: int64
+          minimum: 0
+          nullable: true
+        refundedAt:
+          type: string
+          format: date-time
+          nullable: true
+        transferReference:
+          type: string
+          nullable: true
+    RefundListItem:
+      allOf:
+      - $ref: '#/components/schemas/Refund'
+      - type: object
+        required:
+        - bookingCode
+        - venueName
+        - courtName
+        - startAt
+        - member
+        - owner
+        - resolutionDueAt
+        - resolution
+        properties:
+          bookingCode:
+            type: string
+          venueName:
+            type: string
+          courtName:
+            type: string
+          startAt:
+            type: string
+            format: date-time
+          member:
+            type: object
+            required:
+            - fullName
+            - accountCode
+            - phone
+            description: Thành viên, hoặc Guest với đơn đặt hộ.
+            properties:
+              fullName:
+                type: string
+              accountCode:
+                type: string
+                nullable: true
+                description: Luôn null tới khi module user có mã tài khoản (Q03).
+              phone:
+                type: string
+                nullable: true
+          owner:
+            type: object
+            required:
+            - fullName
+            - phone
+            properties:
+              fullName:
+                type: string
+              phone:
+                type: string
+                nullable: true
+          resolutionDueAt:
+            type: string
+            format: date-time
+            nullable: true
+            description: Hạn quản trị viên xử lý, bằng escalatedAt + 48h.
+          resolution:
+            type: object
+            nullable: true
+            required:
+            - note
+            - contactedParties
+            - resolvedAt
+            properties:
+              note:
+                type: string
+              contactedParties:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ContactedParty'
+              resolvedAt:
+                type: string
+                format: date-time
+    RefundListItemPage:
+      allOf:
+      - $ref: '#/components/schemas/PageMetadata'
+      - type: object
+        required:
+        - items
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/RefundListItem'
+    ContactedParty:
+      type: string
+      enum:
+      - OWNER
+      - MEMBER
+    CompleteRefundRequest:
+      type: object
+      required:
+      - refundedAmount
+      - refundedAt
+      - transferReference
+      properties:
+        refundedAmount:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Phải bằng amountDue.
+        refundedAt:
+          type: string
+          format: date-time
+        transferReference:
+          type: string
+          minLength: 1
+          maxLength: 120
+        proofFileId:
+          type: string
+          format: uuid
+          nullable: true
+        note:
+          type: string
+          maxLength: 500
+          nullable: true
+    RefundResolutionRequest:
+      type: object
+      required:
+      - note
+      - contactedParties
+      properties:
+        note:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        contactedParties:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactedParty'
+    PaymentReview:
+      type: object
+      required:
+      - transactionId
+      - bookingId
+      - bookingCode
+      - bookingStatus
+      - venueName
+      - courtName
+      - startsAt
+      - member
+      - amount
+      - reason
+      - provider
+      - gatewayTransactionRef
+      - bankCode
+      - bankTransactionNo
+      - paidAt
+      - receivedAt
+      - refund
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+        bookingId:
+          type: string
+          format: uuid
+        bookingCode:
+          type: string
+        bookingStatus:
+          type: string
+          description: Trạng thái hiện tại của đơn, xem BookingStatus trong openapi-tv2.yaml.
+        venueName:
+          type: string
+        courtName:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        member:
+          type: object
+          required:
+          - fullName
+          - email
+          - phone
+          description: Người cần nhận lại tiền.
+          properties:
+            fullName:
+              type: string
+            email:
+              type: string
+              nullable: true
+            phone:
+              type: string
+              nullable: true
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+        reason:
+          type: string
+          enum:
+          - LATE_PAYMENT
+          - DUPLICATE_PAYMENT
+          description: LATE_PAYMENT tiền về khi đơn đã hết hạn, đã hủy hoặc quá hạn đối soát; DUPLICATE_PAYMENT
+            đơn đã được thanh toán bởi một giao dịch khác.
+        provider:
+          type: string
+          enum:
+          - VNPAY
+        gatewayTransactionRef:
+          type: string
+          description: Mã giao dịch phía VNPAY (vnp_TransactionNo).
+        bankCode:
+          type: string
+          nullable: true
+        bankTransactionNo:
+          type: string
+          nullable: true
+        paidAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Thời điểm trừ tiền theo VNPAY (vnp_PayDate).
+        receivedAt:
+          type: string
+          format: date-time
+          description: Thời điểm backend nhận kết quả.
+        refund:
+          type: object
+          nullable: true
+          description: null khi chưa hoàn.
+          required:
+          - note
+          - refundedAt
+          properties:
+            note:
+              type: string
+            refundedAt:
+              type: string
+              format: date-time
+    PaymentReviewPage:
+      allOf:
+      - $ref: '#/components/schemas/PageMetadata'
+      - type: object
+        required:
+        - items
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/PaymentReview'
+    PaymentReviewRefundRequest:
+      type: object
+      required:
+      - note
+      properties:
+        note:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Cách đã hoàn, ví dụ mã giao dịch chuyển trả.
+    NotificationType:
+      type: string
+      enum:
+      - BOOKING_PAID
+      - BOOKING_CONFIRMED
+      - BOOKING_REJECTED
+      - BOOKING_CANCELLED
+      - BOOKING_EXPIRED
+      - BOOKING_PENDING_APPROVAL
+      - BOOKING_RESULT_REMINDER
+      - REVIEW_CREATED
+      - REFUND_UPDATED
+      - REFUND_ESCALATED
+      - OWNER_APPLICATION_DECIDED
+      - CONTENT_DECIDED
+      - SYSTEM
+    Notification:
+      type: object
+      required:
+      - id
+      - type
+      - title
+      - body
+      - link
+      - read
+      - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/NotificationType'
+        title:
+          type: string
+        body:
+          type: string
+        link:
+          type: string
+          nullable: true
+          description: Đường dẫn trong ứng dụng để mở khi bấm, ví dụ /me/bookings/{id}.
+        read:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    NotificationPage:
+      allOf:
+      - $ref: '#/components/schemas/PageMetadata'
+      - type: object
+        required:
+        - items
+        - unreadCount
+        properties:
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/Notification'
+          unreadCount:
+            type: integer
+            format: int64
+            minimum: 0
+    MarkNotificationRequest:
+      type: object
+      required:
+      - read
+      properties:
+        read:
+          type: boolean
+          enum:
+          - true
+    NotificationPushed:
+      type: object
+      required:
+      - eventId
+      - notification
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        notification:
+          $ref: '#/components/schemas/Notification'
+    PageMetadata:
+      type: object
+      required:
+      - page
+      - size
+      - totalElements
+      - totalPages
+      properties:
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          format: int64
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+    FieldError:
+      type: object
+      required:
+      - field
+      - code
+      - message
+      properties:
+        field:
+          type: string
+        code:
+          type: string
+        message:
+          type: string
+    Error:
+      type: object
+      required:
+      - code
+      - message
+      - timestamp
+      - path
+      - traceId
+      - errors
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        path:
+          type: string
+        traceId:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+  responses:
+    BadRequest:
+      description: Sai JSON, thiếu trường/header hoặc dữ liệu không hợp lệ. code gồm INVALID_JSON, INVALID_QUERY_PARAMETER,
+        VALIDATION_FAILED.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: VALIDATION_FAILED
+            message: Dữ liệu gửi lên không hợp lệ
+            timestamp: '2026-12-10T03:20:00Z'
+            path: /api/v1/owner/refunds/2c1d0e9f-8a7b-4c6d-9e5f-1a2b3c4d5e6f/completions
+            traceId: 3b1f9d7c2a6e4f8b9c0d1e2f3a4b5c6d
+            errors:
+            - field: refundedAt
+              code: INVALID_DATE
+              message: Thời điểm đã hoàn không được ở tương lai.
+    Unauthorized:
+      description: Thiếu access token, token hết hạn hoặc phiên không hợp lệ.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Không đúng vai trò hoặc tài khoản không đủ điều kiện. code có thể là ACCESS_DENIED,
+        ACCOUNT_LOCKED, EMAIL_NOT_VERIFIED.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: RESOURCE_NOT_FOUND. Tài nguyên không tồn tại hoặc không thuộc quyền truy cập của tài khoản.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Xung đột trạng thái, số tiền hoặc Idempotency-Key. Danh sách mã áp dụng nằm trong mô tả từng
+        operation.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ServiceUnavailable:
+      description: SERVICE_UNAVAILABLE. Cổng thanh toán chưa được cấu hình trên server.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unexpected:
+      description: Lỗi không dự kiến, trả cấu trúc lỗi chung.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+x-realtime:
+  transport: STOMP over WebSocket
+  endpoint: /ws
+  authentication: 'Header STOMP CONNECT Authorization: Bearer <access-token>, như openapi-tv2.yaml.'
+  subscriptions:
+  - destination: /user/queue/notifications
+    description: Thông báo mới của tài khoản hiện tại, gửi sau khi transaction tạo thông báo commit. Chuông thêm
+      thông báo và cập nhật unreadCount; sau khi kết nối lại thì tải lại GET /notifications vì broker không lưu
+      sự kiện để phát lại.
+    payload:
+      $ref: '#/components/schemas/NotificationPushed'

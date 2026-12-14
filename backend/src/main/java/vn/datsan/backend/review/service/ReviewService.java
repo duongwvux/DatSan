@@ -22,6 +22,8 @@ import vn.datsan.backend.common.exception.BusinessValidationException;
 import vn.datsan.backend.common.exception.FieldErrorResponse;
 import vn.datsan.backend.common.exception.ResourceNotFoundException;
 import vn.datsan.backend.common.web.PageResponse;
+import vn.datsan.backend.notification.entity.NotificationType;
+import vn.datsan.backend.notification.service.NotificationService;
 import vn.datsan.backend.review.dto.BookingReviewResponse;
 import vn.datsan.backend.review.dto.CreateReviewRequest;
 import vn.datsan.backend.review.dto.ReviewResponse;
@@ -39,6 +41,7 @@ public class ReviewService {
     private final ReviewQueryRepository views;
     private final BookingPaymentService bookings;
     private final VenueSearchService venues;
+    private final NotificationService notifications;
     private final Clock clock;
 
     @Transactional
@@ -64,6 +67,7 @@ public class ReviewService {
             // Hai request đánh giá cùng một đơn chạy song song: UNIQUE(booking_id) chặn request sau.
             throw alreadyReviewed();
         }
+        notifyOwner(booking, review);
         return view(review.getId());
     }
 
@@ -97,6 +101,21 @@ public class ReviewService {
         return reviews.findByBookingId(bookingId)
                 .map(review -> new BookingReviewResponse(review.getId(), review.getRating(), review.getContent(),
                         review.getCreatedAt(), review.editableUntil()));
+    }
+
+    /** F42: báo chủ sân có đánh giá mới, lưu cùng transaction với đánh giá. */
+    private void notifyOwner(BookingSnapshot booking, Review review) {
+        if (booking.ownerAccountId() == null) {
+            return;
+        }
+        notifications.notify(
+                booking.ownerAccountId(),
+                NotificationType.REVIEW_CREATED,
+                "Có đánh giá mới",
+                "Đơn %s (%s – %s) được đánh giá %d/5 sao.".formatted(
+                        booking.bookingCode(), booking.venueName(), booking.courtName(), review.getRating()),
+                "/venues/" + booking.venueId(),
+                booking.id());
     }
 
     /** Cơ sở dữ liệu lưu tới micro giây; cắt trước để response và entity khớp với bản đã lưu. */

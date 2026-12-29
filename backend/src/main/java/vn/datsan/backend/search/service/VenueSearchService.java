@@ -37,9 +37,8 @@ import vn.datsan.backend.search.repository.VenueSearchRepository.VenueRow;
 /**
  * UC-01: tra cứu sân công khai. Không trả lịch trống (Q09).
  *
- * <p>Dữ liệu chưa có trong cơ sở dữ liệu thì trả giá trị rỗng: ảnh ({@code coverImageUrl},
- * {@code imageUrls}), tiện ích, cờ nổi bật và bảng giá ({@code minPricePerHour = 0},
- * {@code priceTable} rỗng).
+ * <p>Dữ liệu chưa có trong cơ sở dữ liệu thì trả giá trị rỗng: tiện ích, cờ nổi bật và bảng giá
+ * ({@code minPricePerHour = 0}, {@code priceTable} rỗng).
  */
 @Service
 @RequiredArgsConstructor
@@ -60,9 +59,12 @@ public class VenueSearchService {
         }
 
         List<VenueRow> rows = venues.search(criteria, page);
-        Map<UUID, List<SportResponse>> sports = venues.sportsOf(rows.stream().map(VenueRow::id).toList());
+        List<UUID> ids = rows.stream().map(VenueRow::id).toList();
+        Map<UUID, List<SportResponse>> sports = venues.sportsOf(ids);
+        Map<UUID, List<String>> images = venues.imageUrlsOf(ids);
         List<VenueSummaryResponse> items = rows.stream()
-                .map(row -> summary(row, sports.getOrDefault(row.id(), List.of())))
+                .map(row -> summary(row, sports.getOrDefault(row.id(), List.of()),
+                        images.getOrDefault(row.id(), List.of())))
                 .toList();
         return PageResponse.of(items, page.getPageNumber(), page.getPageSize(), venues.count(criteria));
     }
@@ -76,14 +78,16 @@ public class VenueSearchService {
                 .stream()
                 .collect(Collectors.groupingBy(HoursRow::courtId,
                         Collectors.mapping(VenueSearchService::openingHour, Collectors.toList())));
-        VenueSummaryResponse summary = summary(row, venues.sportsOf(List.of(venueId)).getOrDefault(venueId, List.of()));
+        List<String> images = venues.imageUrlsOf(List.of(venueId)).getOrDefault(venueId, List.of());
+        VenueSummaryResponse summary = summary(row,
+                venues.sportsOf(List.of(venueId)).getOrDefault(venueId, List.of()), images);
 
         return new VenueDetailResponse(
                 summary.id(), summary.name(), summary.address(), summary.district(), summary.sports(),
                 summary.coverImageUrl(), summary.ratingAverage(), summary.ratingCount(), summary.minPricePerHour(),
                 summary.location(), summary.featured(), summary.distanceKm(),
                 info.description() == null ? "" : info.description(),
-                List.of(),
+                images,
                 List.of(),
                 courts.stream()
                         .map(court -> new VenueCourtResponse(court.id(), court.name(), court.sportId(),
@@ -108,7 +112,7 @@ public class VenueSearchService {
         return PageResponse.of(venues.sports(pageable), page, size, venues.countSports());
     }
 
-    private static VenueSummaryResponse summary(VenueRow row, List<SportResponse> sports) {
+    private static VenueSummaryResponse summary(VenueRow row, List<SportResponse> sports, List<String> images) {
         GeoPoint location = row.latitude() == null || row.longitude() == null
                 ? null
                 : new GeoPoint(row.latitude().doubleValue(), row.longitude().doubleValue());
@@ -118,8 +122,9 @@ public class VenueSearchService {
         BigDecimal rating = row.ratingAverage() == null
                 ? null
                 : row.ratingAverage().setScale(1, RoundingMode.HALF_UP);
-        return new VenueSummaryResponse(row.id(), row.name(), row.address(), row.district(), sports, null,
-                rating, row.ratingCount(), row.minPricePerHour(), location, false, distanceKm);
+        return new VenueSummaryResponse(row.id(), row.name(), row.address(), row.district(), sports,
+                images.isEmpty() ? null : images.getFirst(), rating, row.ratingCount(), row.minPricePerHour(),
+                location, false, distanceKm);
     }
 
     private static OpeningHourResponse openingHour(HoursRow row) {

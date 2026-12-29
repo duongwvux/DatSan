@@ -153,6 +153,29 @@ public class VenueSearchRepository {
         return result;
     }
 
+    /**
+     * URL ảnh của từng địa điểm theo thứ tự chủ sân sắp xếp, ảnh đầu là ảnh bìa. Chỉ lấy tệp công khai
+     * {@code VENUE_IMAGE}: {@code storage_key} của tệp riêng tư chứa khóa truy cập, không được trả ra.
+     */
+    public Map<UUID, List<String>> imageUrlsOf(Collection<UUID> venueIds) {
+        Map<UUID, List<String>> result = new HashMap<>();
+        if (venueIds.isEmpty()) {
+            return result;
+        }
+        jdbc.sql("""
+                select m.venue_id, f.storage_key
+                from venue_media m join files f on f.id = m.file_id
+                where f.purpose = 'VENUE_IMAGE' and m.venue_id in (:ids)
+                order by m.display_order, f.id
+                """)
+                .param("ids", venueIds)
+                .query(rs -> {
+                    result.computeIfAbsent(rs.getObject("venue_id", UUID.class), id -> new ArrayList<>())
+                            .add(rs.getString("storage_key"));
+                });
+        return result;
+    }
+
     public List<CourtRow> activeCourts(UUID venueId) {
         return jdbc.sql("""
                 select c.id, c.court_name, c.sport_id, s.name as sport_name

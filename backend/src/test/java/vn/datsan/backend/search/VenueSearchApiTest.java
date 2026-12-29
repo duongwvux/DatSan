@@ -206,6 +206,33 @@ class VenueSearchApiTest {
     }
 
     @Test
+    void showsVenueImagesInOwnerOrderWithoutPrivateFiles() throws Exception {
+        String second = image(venueA, "VENUE_IMAGE", 2);
+        String cover = image(venueA, "VENUE_IMAGE", 1);
+        image(venueA, "OWNER_DOCUMENT", 0);
+
+        mvc.perform(get(VENUES).param("district", district))
+                .andExpect(jsonPath("$.items[0].coverImageUrl").value(cover))
+                .andExpect(jsonPath("$.items[1].coverImageUrl").isEmpty());
+        mvc.perform(get(VENUES + "/{id}", venueA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.coverImageUrl").value(cover))
+                .andExpect(jsonPath("$.imageUrls").value(contains(cover, second)));
+    }
+
+    private String image(UUID venueId, String purpose, int order) {
+        UUID id = UUID.randomUUID();
+        String url = "/api/v1/uploads/" + id;
+        jdbc.update("""
+                insert into files (id, storage_key, original_name, mime_type, purpose, created_at)
+                values (?, ?, 'anh.png', 'image/png', ?, current_timestamp)
+                """, id, url, purpose);
+        jdbc.update("insert into venue_media (venue_id, file_id, display_order) values (?, ?, ?)",
+                venueId, id, order);
+        return url;
+    }
+
+    @Test
     void listsSportsPublicly() throws Exception {
         mvc.perform(get("/api/v1/sports").param("size", "100"))
                 .andExpect(status().isOk())

@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { routes } from '@/shared/config'
 import { cn } from '@/shared/lib'
@@ -7,7 +7,7 @@ import { Reveal } from '@/shared/ui'
 const KINDS = ['Cầu lông, pickleball', 'Bóng đá'] as const
 
 /** Lời mời chủ sân: bước đầu của hồ sơ đăng ký cơ sở mở sẵn, gõ thử được. */
-export function OwnerCta({ footnote }: { footnote?: ReactNode }) {
+export function OwnerCta() {
   const navigate = useNavigate()
   const [name, setName] = useState('Sân cầu lông Thành Công')
   const [kind, setKind] = useState<(typeof KINDS)[number]>(KINDS[0])
@@ -105,7 +105,6 @@ export function OwnerCta({ footnote }: { footnote?: ReactNode }) {
           </form>
         </Reveal>
       </div>
-      {footnote && <div className="container-page mt-24 text-sm text-white/85">{footnote}</div>}
     </section>
   )
 }
